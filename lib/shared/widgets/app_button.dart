@@ -1,0 +1,48 @@
+import 'package:flutter/material.dart';
+import '../../core/theme/index.dart';
+
+class AppButton extends StatelessWidget {
+  const AppButton({
+    required this.label,
+    required this.onPressed,
+    super.key,
+    this.icon,
+    this.isLoading = false,
+    this.expand = true,
+    this.backgroundColor = AppColors.primary,
+    this.foregroundColor = AppColors.white,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final bool isLoading;
+  final bool expand;
+  final Color backgroundColor;
+  final Color foregroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = FilledButton(
+      onPressed: isLoading ? null : onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, AppDimensions.buttonHeight),
+        backgroundColor: backgroundColor,
+        foregroundColor: foregroundColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.medium)),
+        elevation: 0,
+      ),
+      child: isLoading
+          ? SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2, color: foregroundColor))
+          : Row(
+              mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[Icon(icon, size: 19), const SizedBox(width: AppSpacing.sm)],
+                Text(label, style: AppTypography.button),
+              ],
+            ),
+    );
+    return expand ? SizedBox(width: double.infinity, child: button) : button;
+  }
+}
