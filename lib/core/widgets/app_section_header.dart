@@ -23,19 +23,19 @@ class AppSectionHeader extends StatelessWidget {
     this.title, {
     super.key,
     required this.subtitle,
-  }) : action = null,
-       onTap = null,
-       padding = const EdgeInsets.only(left: 3, bottom: 11),
-       isOverline = true,
-       titleSize = null;
+  })  : action = null,
+        onTap = null,
+        padding = const EdgeInsets.only(left: 3, bottom: 11),
+        isOverline = true,
+        titleSize = null;
 
   /// Form section heading with subtitle and no bottom padding.
   const AppSectionHeader.form(this.title, {super.key, required this.subtitle})
-    : action = null,
-      onTap = null,
-      padding = EdgeInsets.zero,
-      isOverline = false,
-      titleSize = 16;
+      : action = null,
+        onTap = null,
+        padding = EdgeInsets.zero,
+        isOverline = false,
+        titleSize = 16;
 
   final String title;
   final String? subtitle;

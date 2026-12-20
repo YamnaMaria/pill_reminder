@@ -35,7 +35,15 @@ abstract final class BmiCalculator {
     required String gender,
     required String activityLevel,
   }) {
-    final safeHeightM = (heightCm / 100.0).clamp(0.9, 2.5);
+    if (!weightKg.isFinite ||
+        !heightCm.isFinite ||
+        weightKg <= 0 ||
+        heightCm < 90 ||
+        heightCm > 250) {
+      throw ArgumentError('Invalid BMI measurements.');
+    }
+
+    final safeHeightM = heightCm / 100.0;
     final bmi = weightKg / (safeHeightM * safeHeightM);
 
     final (zone, label, color) = switch (bmi) {
@@ -50,7 +58,8 @@ abstract final class BmiCalculator {
 
     // Mifflin-St Jeor BMR
     final genderOffset = gender == 'female' ? -161.0 : 5.0;
-    final rawBmr = (10.0 * weightKg) + (6.25 * heightCm) - (5.0 * age) + genderOffset;
+    final rawBmr =
+        (10.0 * weightKg) + (6.25 * heightCm) - (5.0 * age) + genderOffset;
     final bmr = rawBmr.round().clamp(800, 5000);
 
     final multiplier = switch (activityLevel) {
@@ -67,7 +76,8 @@ abstract final class BmiCalculator {
       'active' => 700,
       _ => 0,
     };
-    final recommendedWaterMl = ((weightKg * 35).round() + waterBonus).clamp(1200, 6000);
+    final recommendedWaterMl =
+        ((weightKg * 35).round() + waterBonus).clamp(1200, 6000);
 
     return BmiMetrics(
       bmi: bmi,

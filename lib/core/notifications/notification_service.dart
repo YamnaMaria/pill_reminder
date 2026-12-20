@@ -97,10 +97,8 @@ class NotificationService {
   }
 
   Future<void> _createAndroidChannels() async {
-    final androidPlugin = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
+    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
     if (androidPlugin == null) return;
 
     await androidPlugin.createNotificationChannel(
@@ -176,10 +174,10 @@ class NotificationService {
   NotificationRouteIntent _intentForPayload(NotificationPayload payload) {
     return switch (payload.type) {
       'pill' || 'pill_followup' || 'low_stock' => NotificationRouteIntent(
-        tabIndex: 2,
-        medicineId: payload.medicineId,
-        slotIndex: payload.slotIndex,
-      ),
+          tabIndex: 2,
+          medicineId: payload.medicineId,
+          slotIndex: payload.slotIndex,
+        ),
       'water' => const NotificationRouteIntent(tabIndex: 1),
       'bmi_checkin' => const NotificationRouteIntent(tabIndex: 4),
       'missed_summary' => const NotificationRouteIntent(tabIndex: 3),
@@ -340,8 +338,8 @@ class NotificationService {
     _reconciling = true;
     try {
       await ensureTimeZoneInitialized();
-      final nativeDirty = await AndroidReliabilityService.instance
-          .consumePendingReconcile();
+      final nativeDirty =
+          await AndroidReliabilityService.instance.consumePendingReconcile();
       final status = await AndroidReliabilityService.instance.getStatus();
       if (!status.notificationsEnabled) {
         return;
@@ -397,8 +395,7 @@ class NotificationService {
         waterRemindersEnabled: store.preferences['waterReminders'] ?? true,
         healthEngagementEnabled:
             store.preferences['healthEngagementReminders'] ?? true,
-        bmiWeeklyCheckInEnabled:
-            store.preferences['bmiWeeklyCheckIn'] ?? true,
+        bmiWeeklyCheckInEnabled: store.preferences['bmiWeeklyCheckIn'] ?? true,
         waterGoalMetToday:
             store.targetMl > 0 && store.waterMl >= store.targetMl,
         waterTargetMl: store.targetMl,
@@ -425,8 +422,7 @@ class NotificationService {
       for (final req in pending) {
         // Never cancel active snoozes unless explicitly replaced; cancel all
         // stale managed water/pill/engagement IDs not in the new plan.
-        final isSnooze =
-            (req.id >= NotificationIds.waterSnoozeMin &&
+        final isSnooze = (req.id >= NotificationIds.waterSnoozeMin &&
                 req.id <= NotificationIds.waterSnoozeMax) ||
             (req.id >= NotificationIds.pillFollowupMin && req.id % 3 == 2);
         if (NotificationIds.isManagedId(req.id) &&
@@ -473,18 +469,18 @@ class NotificationService {
       importance: isPillCritical
           ? Importance.max
           : (isPillFollowup
-                ? Importance.high
-                : (spec.channelId == NotificationIds.channelWaterReminders
-                      ? Importance.defaultImportance
-                      : Importance.low)),
+              ? Importance.high
+              : (spec.channelId == NotificationIds.channelWaterReminders
+                  ? Importance.defaultImportance
+                  : Importance.low)),
       priority: isPillCritical
           ? Priority.max
           : (isPillFollowup ? Priority.high : Priority.defaultPriority),
       category: isPillCritical
           ? AndroidNotificationCategory.alarm
           : (isPillFollowup
-                ? AndroidNotificationCategory.reminder
-                : AndroidNotificationCategory.status),
+              ? AndroidNotificationCategory.reminder
+              : AndroidNotificationCategory.status),
       audioAttributesUsage: isPillCritical
           ? AudioAttributesUsage.alarm
           : AudioAttributesUsage.notification,
@@ -563,9 +559,9 @@ class NotificationService {
   }
 
   String _channelName(String channelId) => switch (channelId) {
-    NotificationIds.channelPillCritical => 'Critical Pill Alarms',
-    NotificationIds.channelPillFollowup => 'Pill Follow-up Nudges',
-    NotificationIds.channelWaterReminders => 'Water Reminders',
-    _ => 'Health & BMI Insights',
-  };
+        NotificationIds.channelPillCritical => 'Critical Pill Alarms',
+        NotificationIds.channelPillFollowup => 'Pill Follow-up Nudges',
+        NotificationIds.channelWaterReminders => 'Water Reminders',
+        _ => 'Health & BMI Insights',
+      };
 }

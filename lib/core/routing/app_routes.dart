@@ -3,6 +3,11 @@ abstract final class AppRoutes {
   static const splash = '/';
   static const home = '/home';
   static const settings = '/settings';
+  static const notificationSettings = '/settings/notifications';
+  static const waterSettings = '/settings/water';
+  static const medicationSettings = '/settings/medication';
+  static const healthSettings = '/settings/health';
+  static const appDataSettings = '/settings/app-data';
   static const addMedicine = '/medicine/add';
   static const editMedicine = '/medicine/edit';
 

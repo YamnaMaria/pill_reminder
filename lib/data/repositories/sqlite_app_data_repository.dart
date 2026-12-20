@@ -46,10 +46,13 @@ class SqliteAppDataRepository implements AppDataRepository {
     await database.transaction((transaction) async {
       final batch = transaction.batch();
       for (final entry in values.entries) {
-        batch.insert(_tableName, {
-          'data_key': entry.key,
-          'data_value': entry.value,
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        batch.insert(
+            _tableName,
+            {
+              'data_key': entry.key,
+              'data_value': entry.value,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
     });

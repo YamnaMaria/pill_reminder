@@ -35,96 +35,97 @@ class CurvedNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: glowController,
-    builder: (_, __) {
-      final glow = .12 + glowController.value * .12;
-      return SizedBox(
-        height: 88,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: RepaintBoundary(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(end: (selectedIndex * 2 + 1) / 10),
+        animation: glowController,
+        builder: (_, __) {
+          final glow = .12 + glowController.value * .12;
+          return SizedBox(
+            height: 88,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: RepaintBoundary(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: (selectedIndex * 2 + 1) / 10),
+                      duration: const Duration(milliseconds: 480),
+                      curve: Curves.easeInOutCubic,
+                      builder: (_, centerFraction, __) => CustomPaint(
+                        painter: _NavBackgroundPainter(
+                          glow: glow,
+                          centerFraction: centerFraction,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(5, 24, 5, 5),
+                    child: Row(
+                      children: List.generate(
+                        _icons.length,
+                        (i) => Expanded(
+                          child: _NavButton(
+                            icon: _icons[i],
+                            label: _labels[i],
+                            selected: selectedIndex == i,
+                            onTap: () => onSelect(i),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                AnimatedAlign(
                   duration: const Duration(milliseconds: 480),
                   curve: Curves.easeInOutCubic,
-                  builder: (_, centerFraction, __) => CustomPaint(
-                    painter: _NavBackgroundPainter(
-                      glow: glow,
-                      centerFraction: centerFraction,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(5, 24, 5, 5),
-                child: Row(
-                  children: List.generate(
-                    _icons.length,
-                    (i) => Expanded(
-                      child: _NavButton(
-                        icon: _icons[i],
-                        label: _labels[i],
-                        selected: selectedIndex == i,
-                        onTap: () => onSelect(i),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            AnimatedAlign(
-              duration: const Duration(milliseconds: 480),
-              curve: Curves.easeInOutCubic,
-              alignment: Alignment(-1 + selectedIndex * .5, -1),
-              child: FractionallySizedBox(
-                widthFactor: 1 / 5,
-                child: Center(
-                  child: Transform.translate(
-                    offset: const Offset(0, -22),
-                    child: Container(
-                      width: 53,
-                      height: 53,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: AppGradients.navActive,
-                        border: Border.all(
-                          color: AppColors.white.withValues(alpha: .75),
-                          width: 2.3,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.aquaBright.withValues(
-                              alpha: glow + .12,
+                  alignment: Alignment(-1 + selectedIndex * .5, -1),
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / 5,
+                    child: Center(
+                      child: Transform.translate(
+                        offset: const Offset(0, -22),
+                        child: Container(
+                          width: 53,
+                          height: 53,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: AppGradients.navActive,
+                            border: Border.all(
+                              color: AppColors.white.withValues(alpha: .75),
+                              width: 2.3,
                             ),
-                            blurRadius: 20,
-                            spreadRadius: 2,
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.aquaBright.withValues(
+                                  alpha: glow + .12,
+                                ),
+                                blurRadius: 20,
+                                spreadRadius: 2,
+                              ),
+                              BoxShadow(
+                                color:
+                                    AppColors.indigoDeep.withValues(alpha: .30),
+                                blurRadius: 13,
+                                offset: const Offset(0, 5),
+                              ),
+                            ],
                           ),
-                          BoxShadow(
-                            color: AppColors.indigoDeep.withValues(alpha: .30),
-                            blurRadius: 13,
-                            offset: const Offset(0, 5),
+                          child: Icon(
+                            _icons[selectedIndex],
+                            color: AppColors.white,
+                            size: 24,
                           ),
-                        ],
-                      ),
-                      child: Icon(
-                        _icons[selectedIndex],
-                        color: AppColors.white,
-                        size: 24,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       );
-    },
-  );
 }
 
 class _NavButton extends StatelessWidget {
@@ -142,38 +143,38 @@ class _NavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        AnimatedOpacity(
-          duration: const Duration(milliseconds: 220),
-          opacity: selected ? 0 : 1,
-          child: AnimatedScale(
-            duration: const Duration(milliseconds: 350),
-            scale: selected ? .65 : 1,
-            curve: Curves.easeOutBack,
-            child: Icon(icon, size: 21, color: AppColors.periwinkle),
-          ),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 220),
+              opacity: selected ? 0 : 1,
+              child: AnimatedScale(
+                duration: const Duration(milliseconds: 350),
+                scale: selected ? .65 : 1,
+                curve: Curves.easeOutBack,
+                child: Icon(icon, size: 21, color: AppColors.periwinkle),
+              ),
+            ),
+            const AppGap.vertical(5),
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 250),
+              opacity: selected ? 1 : .75,
+              child: AppText.caption(
+                label,
+                maxLines: 1,
+                size: 9,
+                letterSpacing: .15,
+                weight: selected ? FontWeight.w800 : FontWeight.w500,
+                color: selected ? AppColors.aquaLight : AppColors.periwinkle,
+              ),
+            ),
+            const AppGap.vertical(5),
+          ],
         ),
-        const AppGap.vertical(5),
-        AnimatedOpacity(
-          duration: const Duration(milliseconds: 250),
-          opacity: selected ? 1 : .75,
-          child: AppText.caption(
-            label,
-            maxLines: 1,
-            size: 9,
-            letterSpacing: .15,
-            weight: selected ? FontWeight.w800 : FontWeight.w500,
-            color: selected ? AppColors.aquaLight : AppColors.periwinkle,
-          ),
-        ),
-        const AppGap.vertical(5),
-      ],
-    ),
-  );
+      );
 }
 
 class _NavBackgroundPainter extends CustomPainter {

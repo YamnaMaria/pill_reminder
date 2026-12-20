@@ -112,27 +112,30 @@ class HomeMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppCard.luxe(
-    padding: const EdgeInsets.all(15),
-    child: Row(
-      children: [
-        AppIcon.box(
-          icon,
-          boxSize: 38,
-          size: 19,
-          color: iconColor,
-          background: tint,
-          radius: 14,
+        padding: const EdgeInsets.all(15),
+        child: Row(
+          children: [
+            AppIcon.box(
+              icon,
+              boxSize: 38,
+              size: 19,
+              color: iconColor,
+              background: tint,
+              radius: 14,
+            ),
+            const AppGap.horizontal(9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText.title.ink(value),
+                  AppText.helper.muted(label)
+                ],
+              ),
+            ),
+          ],
         ),
-        const AppGap.horizontal(9),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [AppText.title.ink(value), AppText.helper.muted(label)],
-          ),
-        ),
-      ],
-    ),
-  );
+      );
 }
 
 class HomeRitualRow extends StatelessWidget {
@@ -155,54 +158,54 @@ class HomeRitualRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-    children: [
-      SizedBox(
-        width: 47,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppText.subtitle.ink.bold(time, size: 13),
-            AppText.label.muted(period),
-          ],
-        ),
-      ),
-      AppIcon.box(
-        done ? Icons.check_rounded : Icons.spa_rounded,
-        boxSize: 42,
-        size: 22,
-        color: done ? AppColors.sageDark : AppColors.mauve,
-        radius: 14,
-        gradient: LinearGradient(
-          colors: done
-              ? const [AppColors.sageLight, AppColors.sageTint]
-              : const [AppColors.lilac, AppColors.blush],
-        ),
-      ),
-      const AppGap.horizontal(11),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppText.cardTitle(title, size: 12),
-            AppText.helper.muted(subtitle),
-          ],
-        ),
-      ),
-      GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-          decoration: BoxDecoration(
-            color: done ? AppColors.sageLight : AppColors.surface,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: AppColors.line),
+        children: [
+          SizedBox(
+            width: 47,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppText.subtitle.ink.bold(time, size: 13),
+                AppText.label.muted(period),
+              ],
+            ),
           ),
-          child: AppText.label.bold(
-            done ? 'Done' : 'Mark',
+          AppIcon.box(
+            done ? Icons.check_rounded : Icons.spa_rounded,
+            boxSize: 42,
+            size: 22,
             color: done ? AppColors.sageDark : AppColors.mauve,
+            radius: 14,
+            gradient: LinearGradient(
+              colors: done
+                  ? const [AppColors.sageLight, AppColors.sageTint]
+                  : const [AppColors.lilac, AppColors.blush],
+            ),
           ),
-        ),
-      ),
-    ],
-  );
+          const AppGap.horizontal(11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppText.cardTitle(title, size: 12),
+                AppText.helper.muted(subtitle),
+              ],
+            ),
+          ),
+          GestureDetector(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              decoration: BoxDecoration(
+                color: done ? AppColors.sageLight : AppColors.surface,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: AppColors.line),
+              ),
+              child: AppText.label.bold(
+                done ? 'Done' : 'Mark',
+                color: done ? AppColors.sageDark : AppColors.mauve,
+              ),
+            ),
+          ),
+        ],
+      );
 }

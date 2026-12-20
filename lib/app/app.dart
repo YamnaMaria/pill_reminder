@@ -6,6 +6,7 @@ import 'package:pill_reminder/core/theme/index.dart';
 import 'package:pill_reminder/core/widgets/index.dart';
 import 'package:pill_reminder/features/medicine/index.dart';
 import 'package:pill_reminder/features/settings/index.dart';
+import 'package:pill_reminder/features/health/index.dart';
 import 'package:pill_reminder/features/shell/index.dart';
 import 'package:pill_reminder/features/splash/index.dart';
 
@@ -28,6 +29,21 @@ final GoRouter appRouter = GoRouter(
       name: AppRoutes.settingsName,
       builder: (_, __) => const SettingsScreen(),
     ),
+    GoRoute(
+        path: AppRoutes.notificationSettings,
+        builder: (_, __) => const NotificationSettingsScreen()),
+    GoRoute(
+        path: AppRoutes.waterSettings,
+        builder: (_, __) => const WaterSettingsScreen()),
+    GoRoute(
+        path: AppRoutes.medicationSettings,
+        builder: (_, __) => const MedicationSettingsScreen()),
+    GoRoute(
+        path: AppRoutes.healthSettings,
+        builder: (_, __) => const HealthScreen()),
+    GoRoute(
+        path: AppRoutes.appDataSettings,
+        builder: (_, __) => const AppDataSettingsScreen()),
     GoRoute(
       path: AppRoutes.addMedicine,
       name: AppRoutes.addMedicineName,
@@ -52,11 +68,11 @@ class WellnestApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
-    title: '${AppStrings.appName}: ${AppStrings.appSubtitle}',
-    debugShowCheckedModeBanner: false,
-    theme: AppTheme.light,
-    routerConfig: appRouter,
-  );
+        title: '${AppStrings.appName}: ${AppStrings.appSubtitle}',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        routerConfig: appRouter,
+      );
 }
 
 class _InvalidMedicineRoute extends StatelessWidget {
@@ -64,12 +80,12 @@ class _InvalidMedicineRoute extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: AppButton.primary(
-        'Return to home',
-        expand: false,
-        onPressed: () => appRouter.go(AppRoutes.home),
-      ),
-    ),
-  );
+        body: Center(
+          child: AppButton.primary(
+            'Return to home',
+            expand: false,
+            onPressed: () => appRouter.go(AppRoutes.home),
+          ),
+        ),
+      );
 }

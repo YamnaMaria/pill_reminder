@@ -32,39 +32,39 @@ class AppEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: padding,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon != null) ...[
-          if (iconBackground != null)
-            AppIcon.box(
-              icon!,
-              boxSize: iconBoxSize ?? 72,
-              size: iconSize,
-              color: iconColor,
-              background: iconBackground,
-              circle: true,
-            )
-          else
-            Icon(icon, size: iconSize, color: iconColor),
-          const AppGap.vertical(12),
-        ],
-        AppText.subtitle.ink(
-          title,
-          textAlign: TextAlign.center,
-          weight: FontWeight.w800,
+        padding: padding,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              if (iconBackground != null)
+                AppIcon.box(
+                  icon!,
+                  boxSize: iconBoxSize ?? 72,
+                  size: iconSize,
+                  color: iconColor,
+                  background: iconBackground,
+                  circle: true,
+                )
+              else
+                Icon(icon, size: iconSize, color: iconColor),
+              const AppGap.vertical(12),
+            ],
+            AppText.subtitle.ink(
+              title,
+              textAlign: TextAlign.center,
+              weight: FontWeight.w800,
+            ),
+            if (message != null) ...[
+              const AppGap.xs(),
+              AppText.bodySmall.muted(
+                message!,
+                textAlign: TextAlign.center,
+                height: 1.5,
+              ),
+            ],
+            if (action != null) ...[const AppGap.vertical(19), action!],
+          ],
         ),
-        if (message != null) ...[
-          const AppGap.xs(),
-          AppText.bodySmall.muted(
-            message!,
-            textAlign: TextAlign.center,
-            height: 1.5,
-          ),
-        ],
-        if (action != null) ...[const AppGap.vertical(19), action!],
-      ],
-    ),
-  );
+      );
 }

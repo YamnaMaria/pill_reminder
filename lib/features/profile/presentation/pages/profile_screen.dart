@@ -163,15 +163,16 @@ class _ProfileScreenState extends State<ProfileScreen>
     Widget? trailing,
     VoidCallback? onTap,
     Color titleColor = AppColors.ink,
-  }) => AppTile(
-    leading: AppIcon.box(icon, color: iconColor, background: tint),
-    title: title,
-    subtitle: subtitle,
-    titleColor: titleColor,
-    trailing: trailing,
-    onTap: onTap,
-    showChevronWhenNoTrailing: true,
-  );
+  }) =>
+      AppTile(
+        leading: AppIcon.box(icon, color: iconColor, background: tint),
+        title: title,
+        subtitle: subtitle,
+        titleColor: titleColor,
+        trailing: trailing,
+        onTap: onTap,
+        showChevronWhenNoTrailing: true,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -216,7 +217,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                         ),
                       ),
                       const AppIcon(
-                        Icons.tune_rounded,
+                        Icons.settings,
                         size: 22,
                         color: AppColors.mauve,
                         background: AppColors.lilac,
@@ -238,13 +239,13 @@ class _ProfileScreenState extends State<ProfileScreen>
                           subtitle: _status.notificationsEnabled
                               ? 'Enabled — reminders can display'
                               : (_status.permanentlyDenied
-                                    ? 'Blocked — open Android settings to enable'
-                                    : 'Required before activating reminders'),
+                                  ? 'Blocked — open Android settings to enable'
+                                  : 'Required before activating reminders'),
                           actionLabel: _status.notificationsEnabled
                               ? 'OK'
                               : (_status.permanentlyDenied
-                                    ? 'Settings'
-                                    : 'Allow'),
+                                  ? 'Settings'
+                                  : 'Allow'),
                           onAction: _status.notificationsEnabled
                               ? null
                               : () async {
@@ -265,8 +266,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                             actionLabel: 'Unmute',
                             onAction: () => AndroidReliabilityService.instance
                                 .openChannelSettings(
-                                  NotificationIds.channelPillCritical,
-                                ),
+                              NotificationIds.channelPillCritical,
+                            ),
                           ),
                         ],
                         const AppDivider.soft(),
@@ -277,13 +278,12 @@ class _ProfileScreenState extends State<ProfileScreen>
                           subtitle: _status.canScheduleExactAlarms
                               ? 'Granted — critical pills fire on the dot'
                               : 'Denied — using inexact fallback until fixed',
-                          actionLabel: _status.canScheduleExactAlarms
-                              ? 'OK'
-                              : 'Fix',
+                          actionLabel:
+                              _status.canScheduleExactAlarms ? 'OK' : 'Fix',
                           onAction: _status.canScheduleExactAlarms
                               ? null
                               : () => AndroidReliabilityService.instance
-                                    .openExactAlarmSettings(),
+                                  .openExactAlarmSettings(),
                         ),
                         const AppDivider.soft(),
                         _ReliabilityRow(
@@ -299,7 +299,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                           onAction: _status.isIgnoringBatteryOptimizations
                               ? null
                               : () => AndroidReliabilityService.instance
-                                    .requestIgnoreBatteryOptimizations(),
+                                  .requestIgnoreBatteryOptimizations(),
                         ),
                         const AppDivider.soft(),
                         Padding(
@@ -309,8 +309,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                             onPressed: () async {
                               final allowed =
                                   await PermissionGate.ensureNotificationAccess(
-                                    context,
-                                  );
+                                context,
+                              );
                               if (!allowed) return;
                               await NotificationService.instance
                                   .sendTestPillAlert();
@@ -462,8 +462,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                           subtitle:
                               'Weekly BMI check-in, low-stock & daily summary',
                           trailing: AppToggle(
-                            value:
-                                store.preferences['healthEngagementReminders'] ??
+                            value: store
+                                    .preferences['healthEngagementReminders'] ??
                                 true,
                             activeColor: AppColors.teal,
                             onChanged: (v) => store.setPreference(

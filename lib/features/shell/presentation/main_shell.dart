@@ -23,7 +23,10 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+
   int _index = 0;
+
   AndroidReliabilityStatus _reliabilityStatus =
       AndroidReliabilityStatus.fallback;
 
@@ -33,7 +36,10 @@ class _MainShellState extends State<MainShell>
   )..repeat(reverse: true);
 
   late final List<Widget> _pages = [
-    HomeScreen(onViewAllMedicines: () => _changeTab(2)),
+    HomeScreen(
+      onViewAllMedicines: () => _changeTab(2),
+      onOpenMenu: _openDrawer,
+    ),
     const WaterScreen(),
     const MedicinesScreen(),
     const InsightsScreen(),
@@ -43,8 +49,12 @@ class _MainShellState extends State<MainShell>
   @override
   void initState() {
     super.initState();
+
     WidgetsBinding.instance.addObserver(this);
-    NotificationService.instance.routeIntent.addListener(_handleRouteIntent);
+    NotificationService.instance.routeIntent.addListener(
+      _handleRouteIntent,
+    );
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _refreshReliability();
       await NotificationService.instance.checkLaunchDetailsAfterFirstFrame();
@@ -68,26 +78,37 @@ class _MainShellState extends State<MainShell>
 
   Future<void> _refreshReliability() async {
     final status = await AndroidReliabilityService.instance.getStatus();
+
     if (!mounted) return;
     setState(() => _reliabilityStatus = status);
   }
 
   void _handleRouteIntent() {
     final intent = NotificationService.instance.routeIntent.value;
+
     if (intent == null || !mounted) return;
+
     NotificationService.instance.routeIntent.value = null;
     _changeTab(intent.tabIndex.clamp(0, _pages.length - 1));
   }
 
   void _changeTab(int value) {
     if (value == _index) return;
+
     HapticFeedback.selectionClick();
     NotificationService.instance.currentTabIndex = value;
     setState(() => _index = value);
   }
 
+  void _openDrawer() {
+    _scaffoldKey.currentState?.openDrawer();
+  }
+
   Future<void> _openSettings() async {
+    Navigator.of(context).pop();
+
     await context.push(AppRoutes.settings);
+
     if (mounted) {
       await _refreshReliability();
     }
@@ -96,21 +117,28 @@ class _MainShellState extends State<MainShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    NotificationService.instance.routeIntent.removeListener(_handleRouteIntent);
+    NotificationService.instance.routeIntent.removeListener(
+      _handleRouteIntent,
+    );
     _glowController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    extendBody: true,
-    backgroundColor: AppColors.canvas,
-    body: FlowingBackground(
-      child: SafeArea(
-        bottom: false,
-        child: Stack(
-          children: [
-            IndexedStack(
+        key: _scaffoldKey,
+        extendBody: true,
+        backgroundColor: AppColors.canvas,
+        drawerEnableOpenDragGesture: true,
+        drawer: _AppDrawer(
+          hasBlocker: _reliabilityStatus.hasCriticalBlocker,
+          hasWarning: _reliabilityStatus.hasWarning,
+          onSettingsTap: _openSettings,
+        ),
+        body: FlowingBackground(
+          child: SafeArea(
+            bottom: false,
+            child: IndexedStack(
               index: _index,
               children: List.generate(
                 _pages.length,
@@ -123,88 +151,153 @@ class _MainShellState extends State<MainShell>
                 ),
               ),
             ),
-            Positioned(
-              top: 12,
-              right: 16,
-              child: _TopSettingsButton(
-                hasBlocker: _reliabilityStatus.hasCriticalBlocker,
-                hasWarning: _reliabilityStatus.hasWarning,
-                onTap: _openSettings,
-              ),
+          ),
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(13, 0, 13, 10),
+            child: CurvedNavigation(
+              selectedIndex: _index,
+              glowController: _glowController,
+              onSelect: _changeTab,
             ),
-          ],
+          ),
         ),
-      ),
-    ),
-    bottomNavigationBar: SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(13, 0, 13, 10),
-        child: CurvedNavigation(
-          selectedIndex: _index,
-          glowController: _glowController,
-          onSelect: _changeTab,
-        ),
-      ),
-    ),
-  );
+      );
 }
 
-class _TopSettingsButton extends StatelessWidget {
-  const _TopSettingsButton({
+class _AppDrawer extends StatelessWidget {
+  const _AppDrawer({
     required this.hasBlocker,
     required this.hasWarning,
-    required this.onTap,
+    required this.onSettingsTap,
   });
 
   final bool hasBlocker;
   final bool hasWarning;
-  final VoidCallback onTap;
+  final VoidCallback onSettingsTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: AppColors.surface.withValues(alpha: 0.92),
-    borderRadius: BorderRadius.circular(16),
-    elevation: 2,
-    shadowColor: AppColors.primary.withValues(alpha: 0.14),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        width: 44,
-        height: 44,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: AppColors.primary.withValues(alpha: 0.10),
+  Widget build(BuildContext context) {
+    final hasAlert = hasBlocker || hasWarning;
+
+    return Drawer(
+      width: 300,
+      backgroundColor: AppColors.canvas,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 18,
           ),
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            const Icon(
-              Icons.tune_rounded,
-              size: 21,
-              color: AppColors.ink,
-            ),
-            if (hasBlocker || hasWarning)
-              Positioned(
-                top: -3,
-                right: -3,
-                child: Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: hasBlocker ? AppColors.danger : AppColors.warm,
-                    border: Border.all(color: AppColors.surface, width: 1.5),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(15),
+                    child: AppImage(
+                      'assets/images/icon.png',
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const AppGap.horizontal(12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText.title('HydroDose'),
+                        const AppGap.xs(),
+                        AppText.bodySmall(
+                          'Your daily wellness companion',
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const AppGap.vertical(28),
+              const AppSectionHeader('PREFERENCES'),
+              const AppGap.vertical(10),
+              Material(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  onTap: onSettingsTap,
+                  borderRadius: BorderRadius.circular(18),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                AppColors.mauve,
+                                AppColors.primaryDeep,
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.settings_rounded,
+                            color: AppColors.white,
+                            size: 22,
+                          ),
+                        ),
+                        const AppGap.horizontal(13),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppText.body('Settings'),
+                              const AppGap.xs(),
+                              AppText.bodySmall(
+                                'Manage your app preferences',
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (hasAlert)
+                          Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: hasBlocker
+                                  ? AppColors.danger
+                                  : AppColors.warm,
+                            ),
+                          )
+                        else
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.muted,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-          ],
+              const Spacer(),
+              AppText.label(
+                'TAKE CARE OF YOURSELF',
+              ),
+              const AppGap.sm(),
+              AppText.bodySmall(
+                'Small habits make a healthier you.',
+              ),
+              const AppGap.vertical(12),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

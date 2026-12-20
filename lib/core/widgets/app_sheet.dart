@@ -9,12 +9,13 @@ class AppSheet {
     bool useSafeArea = true,
     bool isDismissible = true,
     bool enableDrag = true,
-  }) => showModalBottomSheet<T>(
-    context: context,
-    builder: builder,
-    isScrollControlled: isScrollControlled,
-    useSafeArea: useSafeArea,
-    isDismissible: isDismissible,
-    enableDrag: enableDrag,
-  );
+  }) =>
+      showModalBottomSheet<T>(
+        context: context,
+        builder: builder,
+        isScrollControlled: isScrollControlled,
+        useSafeArea: useSafeArea,
+        isDismissible: isDismissible,
+        enableDrag: enableDrag,
+      );
 }

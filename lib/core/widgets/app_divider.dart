@@ -14,10 +14,10 @@ class AppDivider extends StatelessWidget {
 
   /// Subtle indented divider used between settings tiles.
   const AppDivider.soft({super.key, this.indent = 51})
-    : color = AppColors.line,
-      height = 1,
-      thickness = 0.7,
-      endIndent = 0;
+      : color = AppColors.line,
+        height = 1,
+        thickness = 0.7,
+        endIndent = 0;
 
   final Color color;
   final double height;
@@ -27,10 +27,10 @@ class AppDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Divider(
-    height: height,
-    thickness: thickness,
-    color: color,
-    indent: indent,
-    endIndent: endIndent,
-  );
+        height: height,
+        thickness: thickness,
+        color: color,
+        indent: indent,
+        endIndent: endIndent,
+      );
 }

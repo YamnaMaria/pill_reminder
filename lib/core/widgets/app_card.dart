@@ -28,22 +28,23 @@ class AppCard extends StatelessWidget {
     double radius = AppRadius.extraLarge,
     bool shadow = true,
     VoidCallback? onTap,
-  }) => AppCard(
-    key: key,
-    padding: padding,
-    gradient: gradient,
-    color: gradient == null
-        ? (color ?? AppColors.surface.withValues(alpha: .88))
-        : AppColors.surface,
-    radius: radius,
-    border: Border.all(
-      color: AppColors.white.withValues(alpha: .92),
-      width: 1.25,
-    ),
-    shadow: shadow ? AppShadows.card : const [],
-    onTap: onTap,
-    child: child,
-  );
+  }) =>
+      AppCard(
+        key: key,
+        padding: padding,
+        gradient: gradient,
+        color: gradient == null
+            ? (color ?? AppColors.surface.withValues(alpha: .88))
+            : AppColors.surface,
+        radius: radius,
+        border: Border.all(
+          color: AppColors.white.withValues(alpha: .92),
+          width: 1.25,
+        ),
+        shadow: shadow ? AppShadows.card : const [],
+        onTap: onTap,
+        child: child,
+      );
 
   /// Clean flat bordered card (medicine cards, help cards, schedule rows).
   factory AppCard.soft({
@@ -57,16 +58,17 @@ class AppCard extends StatelessWidget {
     double radius = 21,
     List<BoxShadow>? shadow,
     VoidCallback? onTap,
-  }) => AppCard(
-    key: key,
-    padding: padding,
-    color: color,
-    radius: radius,
-    border: Border.all(color: borderColor),
-    shadow: shadow,
-    onTap: onTap,
-    child: child,
-  );
+  }) =>
+      AppCard(
+        key: key,
+        padding: padding,
+        color: color,
+        radius: radius,
+        border: Border.all(color: borderColor),
+        shadow: shadow,
+        onTap: onTap,
+        child: child,
+      );
 
   /// Borderless tinted callout container (info banners, daily target previews).
   factory AppCard.tinted({
@@ -75,14 +77,15 @@ class AppCard extends StatelessWidget {
     Color color = AppColors.blush,
     EdgeInsetsGeometry padding = const EdgeInsets.all(16),
     double radius = 16,
-  }) => AppCard(
-    key: key,
-    padding: padding,
-    color: color,
-    radius: radius,
-    shadow: null,
-    child: child,
-  );
+  }) =>
+      AppCard(
+        key: key,
+        padding: padding,
+        color: color,
+        radius: radius,
+        shadow: null,
+        child: child,
+      );
 
   final Widget child;
   final EdgeInsetsGeometry padding;

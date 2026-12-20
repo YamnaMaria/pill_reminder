@@ -47,35 +47,36 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.canvas,
-    body: Center(
-      child: FadeTransition(
-        opacity: _fade,
-        child: ScaleTransition(
-          scale: _scale,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const AppImage('assets/images/icon.png', width: 112, height: 112),
-              const AppGap.vertical(22),
-              AppText.display.ink(AppStrings.appName, letterSpacing: .5),
-              const AppGap.vertical(7),
-              AppText.bodySmall.muted(AppStrings.appSubtitle),
-              const AppGap.vertical(28),
-              SizedBox(
-                width: 32,
-                child: AppProgress.linear(
-                  value: null,
-                  height: 3,
-                  borderRadius: 10,
-                  backgroundColor: AppColors.blush.withValues(alpha: .35),
-                  color: AppColors.primary,
-                ),
+        backgroundColor: AppColors.canvas,
+        body: Center(
+          child: FadeTransition(
+            opacity: _fade,
+            child: ScaleTransition(
+              scale: _scale,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const AppImage('assets/images/icon.png',
+                      width: 112, height: 112),
+                  const AppGap.vertical(22),
+                  AppText.display.ink(AppStrings.appName, letterSpacing: .5),
+                  const AppGap.vertical(7),
+                  AppText.bodySmall.muted(AppStrings.appSubtitle),
+                  const AppGap.vertical(28),
+                  SizedBox(
+                    width: 32,
+                    child: AppProgress.linear(
+                      value: null,
+                      height: 3,
+                      borderRadius: 10,
+                      backgroundColor: AppColors.blush.withValues(alpha: .35),
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 }

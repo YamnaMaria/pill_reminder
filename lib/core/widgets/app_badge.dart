@@ -37,18 +37,18 @@ class AppBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: backgroundColor ?? color.withValues(alpha: .10),
-      borderRadius: BorderRadius.circular(radius),
-    ),
-    child: Padding(
-      padding: padding,
-      child: AppText.caption(
-        label,
-        color: color,
-        size: fontSize,
-        weight: fontWeight,
-      ),
-    ),
-  );
+        decoration: BoxDecoration(
+          color: backgroundColor ?? color.withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        child: Padding(
+          padding: padding,
+          child: AppText.caption(
+            label,
+            color: color,
+            size: fontSize,
+            weight: fontWeight,
+          ),
+        ),
+      );
 }

@@ -24,18 +24,18 @@ class AppNumberBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: size,
-    width: size,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: backgroundColor,
-      borderRadius: BorderRadius.circular(radius),
-    ),
-    child: AppText.label(
-      '$value',
-      color: textColor,
-      size: fontSize,
-      weight: FontWeight.w800,
-    ),
-  );
+        height: size,
+        width: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        child: AppText.label(
+          '$value',
+          color: textColor,
+          size: fontSize,
+          weight: FontWeight.w800,
+        ),
+      );
 }

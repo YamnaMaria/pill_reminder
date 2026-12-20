@@ -44,23 +44,24 @@ class AppButton extends StatelessWidget {
     EdgeInsetsGeometry? padding,
     double fontSize = 13,
     double iconSize = 19,
-  }) => AppButton._(
-    key: key,
-    kind: _ButtonKind.primary,
-    label: label,
-    iconData: icon,
-    onPressed: onPressed,
-    isLoading: isLoading,
-    expand: expand,
-    gradient: gradient,
-    backgroundColor: backgroundColor ?? AppColors.primary,
-    foregroundColor: foregroundColor ?? AppColors.white,
-    height: height ?? AppDimensions.buttonHeight,
-    radius: radius,
-    padding: padding,
-    fontSize: fontSize,
-    iconSize: iconSize,
-  );
+  }) =>
+      AppButton._(
+        key: key,
+        kind: _ButtonKind.primary,
+        label: label,
+        iconData: icon,
+        onPressed: onPressed,
+        isLoading: isLoading,
+        expand: expand,
+        gradient: gradient,
+        backgroundColor: backgroundColor ?? AppColors.primary,
+        foregroundColor: foregroundColor ?? AppColors.white,
+        height: height ?? AppDimensions.buttonHeight,
+        radius: radius,
+        padding: padding,
+        fontSize: fontSize,
+        iconSize: iconSize,
+      );
 
   factory AppButton.secondary(
     String label, {
@@ -73,19 +74,20 @@ class AppButton extends StatelessWidget {
     double? fontSize,
     double iconSize = 17,
     EdgeInsetsGeometry? padding,
-  }) => AppButton._(
-    key: key,
-    kind: _ButtonKind.secondary,
-    label: label,
-    iconData: icon,
-    onPressed: onPressed,
-    isLoading: isLoading,
-    expand: expand,
-    foregroundColor: foregroundColor,
-    fontSize: fontSize,
-    iconSize: iconSize,
-    padding: padding,
-  );
+  }) =>
+      AppButton._(
+        key: key,
+        kind: _ButtonKind.secondary,
+        label: label,
+        iconData: icon,
+        onPressed: onPressed,
+        isLoading: isLoading,
+        expand: expand,
+        foregroundColor: foregroundColor,
+        fontSize: fontSize,
+        iconSize: iconSize,
+        padding: padding,
+      );
 
   factory AppButton.outline(
     String label, {
@@ -100,22 +102,23 @@ class AppButton extends StatelessWidget {
     double radius = 15,
     EdgeInsetsGeometry? padding,
     double fontSize = 12,
-  }) => AppButton._(
-    key: key,
-    kind: _ButtonKind.outline,
-    label: label,
-    iconData: icon,
-    onPressed: onPressed,
-    isLoading: isLoading,
-    expand: expand,
-    foregroundColor: foregroundColor,
-    borderColor: borderColor ?? foregroundColor.withValues(alpha: 0.4),
-    height: height,
-    radius: radius,
-    padding:
-        padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    fontSize: fontSize,
-  );
+  }) =>
+      AppButton._(
+        key: key,
+        kind: _ButtonKind.outline,
+        label: label,
+        iconData: icon,
+        onPressed: onPressed,
+        isLoading: isLoading,
+        expand: expand,
+        foregroundColor: foregroundColor,
+        borderColor: borderColor ?? foregroundColor.withValues(alpha: 0.4),
+        height: height,
+        radius: radius,
+        padding:
+            padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        fontSize: fontSize,
+      );
 
   factory AppButton.danger(
     String label, {
@@ -125,17 +128,18 @@ class AppButton extends StatelessWidget {
     bool isLoading = false,
     bool expand = false,
     bool filled = false,
-  }) => AppButton._(
-    key: key,
-    kind: _ButtonKind.danger,
-    label: label,
-    iconData: icon,
-    onPressed: onPressed,
-    isLoading: isLoading,
-    expand: expand,
-    backgroundColor: filled ? AppColors.danger : null,
-    foregroundColor: filled ? AppColors.white : AppColors.danger,
-  );
+  }) =>
+      AppButton._(
+        key: key,
+        kind: _ButtonKind.danger,
+        label: label,
+        iconData: icon,
+        onPressed: onPressed,
+        isLoading: isLoading,
+        expand: expand,
+        backgroundColor: filled ? AppColors.danger : null,
+        foregroundColor: filled ? AppColors.white : AppColors.danger,
+      );
 
   factory AppButton.icon(
     IconData icon, {
@@ -147,19 +151,20 @@ class AppButton extends StatelessWidget {
     double size = 18,
     double boxSize = 40,
     double radius = 12,
-  }) => AppButton._(
-    key: key,
-    kind: _ButtonKind.icon,
-    iconData: icon,
-    onPressed: onPressed,
-    foregroundColor: color,
-    backgroundColor: backgroundColor,
-    tooltip: tooltip,
-    iconSize: size,
-    boxSize: boxSize,
-    radius: radius,
-    expand: false,
-  );
+  }) =>
+      AppButton._(
+        key: key,
+        kind: _ButtonKind.icon,
+        iconData: icon,
+        onPressed: onPressed,
+        foregroundColor: color,
+        backgroundColor: backgroundColor,
+        tooltip: tooltip,
+        iconSize: size,
+        boxSize: boxSize,
+        radius: radius,
+        expand: false,
+      );
 
   final _ButtonKind _kind;
   final String? label;
@@ -221,8 +226,7 @@ class AppButton extends StatelessWidget {
               AppText.button(
                 label ?? '',
                 size: fontSize,
-                color:
-                    _kind == _ButtonKind.secondary ||
+                color: _kind == _ButtonKind.secondary ||
                         (_kind == _ButtonKind.danger && backgroundColor == null)
                     ? fg
                     : null,

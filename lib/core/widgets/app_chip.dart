@@ -44,20 +44,21 @@ class AppChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ChoiceChip(
-    label: AppText(label),
-    selected: selected,
-    onSelected: onSelected,
-    avatar: icon,
-    showCheckmark: showCheckmark,
-    selectedColor: selectedColor,
-    backgroundColor: backgroundColor,
-    padding: padding,
-    side: BorderSide(color: selected ? selectedBorderColor : borderColor),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
-    labelStyle: TextStyle(
-      color: selected ? selectedTextColor : textColor,
-      fontSize: fontSize,
-      fontWeight: selected ? selectedWeight : unselectedWeight,
-    ),
-  );
+        label: AppText(label),
+        selected: selected,
+        onSelected: onSelected,
+        avatar: icon,
+        showCheckmark: showCheckmark,
+        selectedColor: selectedColor,
+        backgroundColor: backgroundColor,
+        padding: padding,
+        side: BorderSide(color: selected ? selectedBorderColor : borderColor),
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+        labelStyle: TextStyle(
+          color: selected ? selectedTextColor : textColor,
+          fontSize: fontSize,
+          fontWeight: selected ? selectedWeight : unselectedWeight,
+        ),
+      );
 }

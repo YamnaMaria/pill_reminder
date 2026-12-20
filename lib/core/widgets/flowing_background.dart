@@ -29,48 +29,48 @@ class _FlowingBackgroundState extends State<FlowingBackground>
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _controller,
-    child: widget.child,
-    builder: (_, child) {
-      final t = _controller.value * math.pi * 2;
-      return Stack(
-        children: [
-          const Positioned.fill(child: ColoredBox(color: AppColors.canvas)),
-          Positioned(
-            top: -105 + math.sin(t) * 18,
-            right: -90,
-            child: RepaintBoundary(
-              child: _Glow(
-                size: 260,
-                color: AppColors.lilac.withValues(alpha: .78),
+        animation: _controller,
+        child: widget.child,
+        builder: (_, child) {
+          final t = _controller.value * math.pi * 2;
+          return Stack(
+            children: [
+              const Positioned.fill(child: ColoredBox(color: AppColors.canvas)),
+              Positioned(
+                top: -105 + math.sin(t) * 18,
+                right: -90,
+                child: RepaintBoundary(
+                  child: _Glow(
+                    size: 260,
+                    color: AppColors.lilac.withValues(alpha: .78),
+                  ),
+                ),
               ),
-            ),
-          ),
-          Positioned(
-            top: 250 + math.cos(t) * 20,
-            left: -135,
-            child: RepaintBoundary(
-              child: _Glow(
-                size: 250,
-                color: AppColors.ice.withValues(alpha: .92),
+              Positioned(
+                top: 250 + math.cos(t) * 20,
+                left: -135,
+                child: RepaintBoundary(
+                  child: _Glow(
+                    size: 250,
+                    color: AppColors.ice.withValues(alpha: .92),
+                  ),
+                ),
               ),
-            ),
-          ),
-          Positioned(
-            bottom: -100 + math.sin(t + 1) * 15,
-            right: -100,
-            child: RepaintBoundary(
-              child: _Glow(
-                size: 240,
-                color: AppColors.sageLight.withValues(alpha: .88),
+              Positioned(
+                bottom: -100 + math.sin(t + 1) * 15,
+                right: -100,
+                child: RepaintBoundary(
+                  child: _Glow(
+                    size: 240,
+                    color: AppColors.sageLight.withValues(alpha: .88),
+                  ),
+                ),
               ),
-            ),
-          ),
-          if (child != null) child,
-        ],
+              if (child != null) child,
+            ],
+          );
+        },
       );
-    },
-  );
 }
 
 class _Glow extends StatelessWidget {
@@ -80,13 +80,14 @@ class _Glow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
-      ),
-    ),
-  );
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient:
+                RadialGradient(colors: [color, color.withValues(alpha: 0)]),
+          ),
+        ),
+      );
 }

@@ -55,9 +55,9 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog> {
     final goalMl = _read(_mlGoalController);
     final isValid = _selectedUnit == WaterUnit.glasses
         ? glassSize >= 50 &&
-              glassSize <= 2000 &&
-              goalGlasses >= 1 &&
-              goalGlasses <= 30
+            glassSize <= 2000 &&
+            goalGlasses >= 1 &&
+            goalGlasses <= 30
         : goalMl >= 250 && goalMl <= 10000;
 
     if (!isValid) {
@@ -68,8 +68,7 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog> {
     if (AppStore.instance.preferences['waterReminders'] ?? true) {
       final allowed = await PermissionGate.ensureNotificationAccess(
         context,
-        reason:
-            'Allow notifications to keep your hydration reminders active.',
+        reason: 'Allow notifications to keep your hydration reminders active.',
       );
       if (!allowed) return;
     }
@@ -100,23 +99,24 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog> {
     required String suffix,
     required String helper,
     required ValueChanged<String> onChanged,
-  }) => AppTextField.number(
-    controller: controller,
-    label: label,
-    suffixText: suffix,
-    helperText: helper,
-    fillColor: AppColors.canvas,
-    radius: 14,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-    labelSpacing: 7,
-    onChanged: onChanged,
-  );
+  }) =>
+      AppTextField.number(
+        controller: controller,
+        label: label,
+        suffixText: suffix,
+        helperText: helper,
+        fillColor: AppColors.canvas,
+        radius: 14,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        labelSpacing: 7,
+        onChanged: onChanged,
+      );
 
   @override
   Widget build(BuildContext context) {
-    final dailyTarget = _glassSize > 0 && _goalGlasses > 0
-        ? _glassSize * _goalGlasses
-        : 0;
+    final dailyTarget =
+        _glassSize > 0 && _goalGlasses > 0 ? _glassSize * _goalGlasses : 0;
 
     return AlertDialog(
       backgroundColor: AppColors.surface,

@@ -27,17 +27,18 @@ class AppIcon extends StatelessWidget {
     Gradient? gradient,
     double radius = 13,
     bool circle = false,
-  }) => AppIcon(
-    icon,
-    key: key,
-    boxSize: boxSize,
-    size: size,
-    color: color,
-    background: gradient == null ? background : null,
-    gradient: gradient,
-    radius: radius,
-    circle: circle,
-  );
+  }) =>
+      AppIcon(
+        icon,
+        key: key,
+        boxSize: boxSize,
+        size: size,
+        color: color,
+        background: gradient == null ? background : null,
+        gradient: gradient,
+        radius: radius,
+        circle: circle,
+      );
 
   final IconData icon;
   final double size;
@@ -51,16 +52,16 @@ class AppIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: boxSize,
-    height: boxSize,
-    padding: boxSize == null ? EdgeInsets.all(padding) : null,
-    alignment: boxSize == null ? null : Alignment.center,
-    decoration: BoxDecoration(
-      color: gradient == null ? background : null,
-      gradient: gradient,
-      shape: circle ? BoxShape.circle : BoxShape.rectangle,
-      borderRadius: circle ? null : BorderRadius.circular(radius),
-    ),
-    child: Icon(icon, size: size, color: color),
-  );
+        width: boxSize,
+        height: boxSize,
+        padding: boxSize == null ? EdgeInsets.all(padding) : null,
+        alignment: boxSize == null ? null : Alignment.center,
+        decoration: BoxDecoration(
+          color: gradient == null ? background : null,
+          gradient: gradient,
+          shape: circle ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: circle ? null : BorderRadius.circular(radius),
+        ),
+        child: Icon(icon, size: size, color: color),
+      );
 }

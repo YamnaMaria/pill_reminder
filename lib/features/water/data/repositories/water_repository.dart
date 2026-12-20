@@ -12,12 +12,13 @@ class WaterRepository {
     required int goalGlasses,
     required int goalMl,
     required String unit,
-  }) => _dataSource.writeAll({
-    'glassMl': '$glassMl',
-    'goalGlasses': '$goalGlasses',
-    'goalMl': '$goalMl',
-    'waterUnit': unit,
-  });
+  }) =>
+      _dataSource.writeAll({
+        'glassMl': '$glassMl',
+        'goalGlasses': '$goalGlasses',
+        'goalMl': '$goalMl',
+        'waterUnit': unit,
+      });
 
   Future<void> saveDailyState({
     required int waterMl,
@@ -25,11 +26,12 @@ class WaterRepository {
     required List<Map<String, dynamic>> activityLogs,
     required String day,
     required List<Map<String, dynamic>> history,
-  }) => _dataSource.writeAll({
-    'waterMl': '$waterMl',
-    'waterEntries': jsonEncode(entries),
-    'waterActivityLogs': jsonEncode(activityLogs),
-    'waterDay': day,
-    'waterHistory': jsonEncode(history),
-  });
+  }) =>
+      _dataSource.writeAll({
+        'waterMl': '$waterMl',
+        'waterEntries': jsonEncode(entries),
+        'waterActivityLogs': jsonEncode(activityLogs),
+        'waterDay': day,
+        'waterHistory': jsonEncode(history),
+      });
 }

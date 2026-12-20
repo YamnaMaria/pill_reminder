@@ -22,22 +22,23 @@ class AppTextBuilder {
     bool? softWrap,
     TextScaler? textScaler,
     String? semanticsLabel,
-  }) => AppText(
-    data,
-    key: key,
-    style: _style,
-    color: color,
-    size: size,
-    weight: weight,
-    height: height,
-    letterSpacing: letterSpacing,
-    textAlign: textAlign,
-    overflow: overflow,
-    maxLines: maxLines,
-    softWrap: softWrap,
-    textScaler: textScaler,
-    semanticsLabel: semanticsLabel,
-  );
+  }) =>
+      AppText(
+        data,
+        key: key,
+        style: _style,
+        color: color,
+        size: size,
+        weight: weight,
+        height: height,
+        letterSpacing: letterSpacing,
+        textAlign: textAlign,
+        overflow: overflow,
+        maxLines: maxLines,
+        softWrap: softWrap,
+        textScaler: textScaler,
+        semanticsLabel: semanticsLabel,
+      );
 
   // Weight modifiers
   AppTextBuilder get regular => weight(FontWeight.w400);
@@ -129,8 +130,7 @@ class AppText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasOverrides =
-        color != null ||
+    final hasOverrides = color != null ||
         size != null ||
         weight != null ||
         height != null ||

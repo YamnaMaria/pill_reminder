@@ -11,11 +11,11 @@ class AppProgress extends StatelessWidget {
     this.backgroundColor = AppColors.line,
     this.height = 6,
     this.borderRadius = 12,
-  }) : _kind = _ProgressKind.linear,
-       gradient = null,
-       size = 0,
-       strokeWidth = 0,
-       center = null;
+  })  : _kind = _ProgressKind.linear,
+        gradient = null,
+        size = 0,
+        strokeWidth = 0,
+        center = null;
 
   const AppProgress.bar({
     super.key,
@@ -24,11 +24,11 @@ class AppProgress extends StatelessWidget {
     this.backgroundColor = AppColors.line,
     this.height = 8,
     this.borderRadius = AppRadius.pill,
-  }) : _kind = _ProgressKind.bar,
-       color = null,
-       size = 0,
-       strokeWidth = 0,
-       center = null;
+  })  : _kind = _ProgressKind.bar,
+        color = null,
+        size = 0,
+        strokeWidth = 0,
+        center = null;
 
   const AppProgress.ring({
     super.key,
@@ -38,10 +38,10 @@ class AppProgress extends StatelessWidget {
     this.color = AppColors.champagne,
     this.backgroundColor = AppColors.white24,
     this.center,
-  }) : _kind = _ProgressKind.ring,
-       gradient = null,
-       height = 0,
-       borderRadius = 0;
+  })  : _kind = _ProgressKind.ring,
+        gradient = null,
+        height = 0,
+        borderRadius = 0;
 
   final _ProgressKind _kind;
   final double? value;

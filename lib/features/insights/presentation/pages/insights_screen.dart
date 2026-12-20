@@ -20,92 +20,97 @@ class InsightsScreen extends StatelessWidget {
         final consistency = InsightsCalculator.doseConsistency(store);
         final week = InsightsCalculator.weeklyRhythm(store);
         final activities = InsightsCalculator.recentActivities(context, store);
-        final hasActivity =
-            week.any((day) => day.hasWaterData) ||
+
+        final hasActivity = week.any((day) => day.hasWaterData) ||
             store.medicineScheduleHistory.isNotEmpty;
 
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(22, 20, 22, 120),
-          children: [
-            AppText.display('Your quiet\nprogress.'),
-            const AppGap.vertical(7),
-            AppText.bodySmall.muted(
-              'A clear view of the habits you have logged.',
-            ),
-            const AppGap.vertical(23),
-            AppCard.luxe(
-              gradient: AppGradients.insightsHero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppText.label.water.heavy(
-                    'YOUR WELLNESS RHYTHM',
-                    letterSpacing: 1.5,
-                  ),
-                  const AppGap.vertical(10),
-                  AppText.h1.white(
-                    'Progress that reflects\nyour real routine.',
-                    size: 23,
-                    height: 1.15,
-                  ),
-                  const AppGap.vertical(18),
-                  Row(
-                    children: [
-                      _BigNumber(
-                        value: '$consistency%',
-                        label: 'Today’s dose completion',
-                      ),
-                      const AppGap.horizontal(28),
-                      _BigNumber(
-                        value: '${store.wellnessStreak}',
-                        label: 'Hydration goal streak',
-                      ),
-                    ],
-                  ),
-                  if (scheduledDoses == 0) ...[
-                    const AppGap.md(),
-                    AppText.caption.white70(
-                      'Add medicine reminders to see dose completion here.',
-                    ),
-                  ],
-                ],
+        return AppPadding.screen(
+          child: ListView(
+            children: [
+              AppPageHeader(
+                title: 'Your quiet\nprogress.',
+                subtitle:
+                    'A clear view of your habits, health and daily consistency.',
               ),
-            ),
-            const AppGap.xxl(),
-            const AppSectionHeader('Your weekly rhythm'),
-            WeeklyRhythmCard(week: week, hasActivity: hasActivity),
-            const AppGap.vertical(22),
-            const AppSectionHeader('Recent activity'),
-            AppCard.luxe(
-              child: activities.isEmpty
-                  ? const AppEmptyState(
-                      title: 'No activity yet. Your medicine and water logs will appear here.',
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                    )
-                  : Column(
+              const AppGap.xxl(),
+              AppCard.luxe(
+                gradient: AppGradients.insightsHero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText.label.water.heavy(
+                      'YOUR WELLNESS RHYTHM',
+                      letterSpacing: 1.5,
+                    ),
+                    const AppGap.vertical(10),
+                    AppText.h1.white(
+                      'Progress that reflects\nyour real routine.',
+                      size: 23,
+                      height: 1.15,
+                    ),
+                    const AppGap.vertical(18),
+                    Row(
                       children: [
-                        for (var i = 0; i < activities.length; i++) ...[
-                          if (i > 0) const AppDivider(height: 20),
-                          AppTile(
-                            padding: EdgeInsets.zero,
-                            title: activities[i].title,
-                            titleSize: 11,
-                            subtitle: activities[i].detail,
-                            subtitleSize: 9,
-                            leading: AppIcon.box(
-                              activities[i].icon,
-                              boxSize: 39,
-                              size: 18,
-                              color: activities[i].iconColor,
-                              background: activities[i].color,
-                              radius: 13,
-                            ),
-                          ),
-                        ],
+                        _BigNumber(
+                          value: '$consistency%',
+                          label: 'Today’s dose completion',
+                        ),
+                        const AppGap.horizontal(28),
+                        _BigNumber(
+                          value: '${store.wellnessStreak}',
+                          label: 'Hydration goal streak',
+                        ),
                       ],
                     ),
-            ),
-          ],
+                    if (scheduledDoses == 0) ...[
+                      const AppGap.md(),
+                      AppText.caption.white70(
+                        'Add medicine reminders to see dose completion here.',
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const AppGap.xxl(),
+              const AppSectionHeader('Your weekly rhythm'),
+              WeeklyRhythmCard(
+                week: week,
+                hasActivity: hasActivity,
+              ),
+              const AppGap.vertical(22),
+              const AppSectionHeader('Recent activity'),
+              AppCard.luxe(
+                child: activities.isEmpty
+                    ? const AppEmptyState(
+                        title:
+                            'No activity yet. Your medicine and water logs will appear here.',
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                      )
+                    : Column(
+                        children: [
+                          for (var i = 0; i < activities.length; i++) ...[
+                            if (i > 0) const AppDivider(height: 20),
+                            AppTile(
+                              padding: EdgeInsets.zero,
+                              title: activities[i].title,
+                              titleSize: 11,
+                              subtitle: activities[i].detail,
+                              subtitleSize: 9,
+                              leading: AppIcon.box(
+                                activities[i].icon,
+                                boxSize: 39,
+                                size: 18,
+                                color: activities[i].iconColor,
+                                background: activities[i].color,
+                                radius: 13,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -113,16 +118,20 @@ class InsightsScreen extends StatelessWidget {
 }
 
 class _BigNumber extends StatelessWidget {
-  const _BigNumber({required this.value, required this.label});
+  const _BigNumber({
+    required this.value,
+    required this.label,
+  });
+
   final String value;
   final String label;
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      AppText.display.aqua(value, size: 28),
-      AppText.caption.white60(label, size: 9),
-    ],
-  );
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppText.display.aqua(value, size: 28),
+          AppText.caption.white60(label, size: 9),
+        ],
+      );
 }

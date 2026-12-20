@@ -50,10 +50,10 @@ class MedicineEntry {
     this.isCritical = false,
     Set<int>? takenSlots,
     Set<int>? skippedSlots,
-  }) : id = id ?? DateTime.now().microsecondsSinceEpoch.toString(),
-       times = List<TimeOfDay>.unmodifiable(times),
-       takenSlots = Set<int>.unmodifiable(takenSlots ?? const {}),
-       skippedSlots = Set<int>.unmodifiable(skippedSlots ?? const {});
+  })  : id = id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+        times = List<TimeOfDay>.unmodifiable(times),
+        takenSlots = Set<int>.unmodifiable(takenSlots ?? const {}),
+        skippedSlots = Set<int>.unmodifiable(skippedSlots ?? const {});
 
   final String id;
   final int? blockId;
@@ -70,31 +70,29 @@ class MedicineEntry {
   MedicineTypeSpec get typeSpec => MedicineTypeSpec.of(type);
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    if (blockId != null) 'blockId': blockId,
-    'name': name,
-    'dosage': dosage,
-    'type': type,
-    'frequency': frequency,
-    'times': times.map((time) => '${time.hour}:${time.minute}').toList(),
-    'stock': stock,
-    'isCritical': isCritical,
-    'takenSlots': takenSlots.toList()..sort(),
-    'skippedSlots': skippedSlots.toList()..sort(),
-  };
+        'id': id,
+        if (blockId != null) 'blockId': blockId,
+        'name': name,
+        'dosage': dosage,
+        'type': type,
+        'frequency': frequency,
+        'times': times.map((time) => '${time.hour}:${time.minute}').toList(),
+        'stock': stock,
+        'isCritical': isCritical,
+        'takenSlots': takenSlots.toList()..sort(),
+        'skippedSlots': skippedSlots.toList()..sort(),
+      };
 
   factory MedicineEntry.fromMap(Map<String, dynamic> map) {
-    final parsedTimes = (map['times'] as List? ?? const [])
-        .map((value) {
-          final parts = value.toString().split(':');
-          final hour = int.tryParse(parts.first) ?? 0;
-          final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
-          return TimeOfDay(
-            hour: hour.clamp(0, 23),
-            minute: minute.clamp(0, 59),
-          );
-        })
-        .toList(growable: false);
+    final parsedTimes = (map['times'] as List? ?? const []).map((value) {
+      final parts = value.toString().split(':');
+      final hour = int.tryParse(parts.first) ?? 0;
+      final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+      return TimeOfDay(
+        hour: hour.clamp(0, 23),
+        minute: minute.clamp(0, 59),
+      );
+    }).toList(growable: false);
 
     return MedicineEntry(
       id: map['id']?.toString(),

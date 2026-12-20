@@ -57,7 +57,8 @@ class AndroidReliabilityStatus {
 /// Bridges Flutter to native Android 14-17+ reliability APIs in MainActivity.kt.
 class AndroidReliabilityService {
   AndroidReliabilityService._();
-  static final AndroidReliabilityService instance = AndroidReliabilityService._();
+  static final AndroidReliabilityService instance =
+      AndroidReliabilityService._();
 
   static const _channel = MethodChannel(
     'com.yumcore.pill_reminder/android_reliability',

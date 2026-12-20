@@ -11,11 +11,12 @@ abstract final class AppDialog {
     BuildContext context, {
     required WidgetBuilder builder,
     bool barrierDismissible = true,
-  }) => showDialog<T>(
-    context: context,
-    builder: builder,
-    barrierDismissible: barrierDismissible,
-  );
+  }) =>
+      showDialog<T>(
+        context: context,
+        builder: builder,
+        barrierDismissible: barrierDismissible,
+      );
 
   static Future<bool> confirm(
     BuildContext context, {
@@ -52,9 +53,8 @@ abstract final class AppDialog {
                 expand: false,
                 height: 40,
                 radius: 12,
-                backgroundColor: destructive
-                    ? AppColors.danger
-                    : AppColors.primary,
+                backgroundColor:
+                    destructive ? AppColors.danger : AppColors.primary,
                 onPressed: () => Navigator.pop(dialogContext, true),
               ),
           ],

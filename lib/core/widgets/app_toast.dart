@@ -9,19 +9,20 @@ abstract final class AppToast {
     BuildContext context,
     String message, {
     Duration duration = const Duration(seconds: 2),
-  }) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: AppText(message),
-        behavior: SnackBarBehavior.floating,
-        duration: duration,
-        margin: const EdgeInsets.all(AppSpacing.lg),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.medium),
-        ),
-      ),
-    );
+  }) =>
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: AppText(message),
+            behavior: SnackBarBehavior.floating,
+            duration: duration,
+            margin: const EdgeInsets.all(AppSpacing.lg),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.medium),
+            ),
+          ),
+        );
 
   static void success(BuildContext context, String message) =>
       show(context, message);

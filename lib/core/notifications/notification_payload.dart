@@ -28,16 +28,16 @@ class NotificationPayload {
   final bool isCritical;
 
   String encode() => jsonEncode({
-    'type': type,
-    if (medicineId != null) 'medicineId': medicineId,
-    if (blockId != null) 'blockId': blockId,
-    if (slotIndex != null) 'slotIndex': slotIndex,
-    if (dayOffset != null) 'dayOffset': dayOffset,
-    if (dayKey != null) 'dayKey': dayKey,
-    if (amountMl != null) 'amountMl': amountMl,
-    if (title != null) 'title': title,
-    if (isCritical) 'isCritical': true,
-  });
+        'type': type,
+        if (medicineId != null) 'medicineId': medicineId,
+        if (blockId != null) 'blockId': blockId,
+        if (slotIndex != null) 'slotIndex': slotIndex,
+        if (dayOffset != null) 'dayOffset': dayOffset,
+        if (dayKey != null) 'dayKey': dayKey,
+        if (amountMl != null) 'amountMl': amountMl,
+        if (title != null) 'title': title,
+        if (isCritical) 'isCritical': true,
+      });
 
   static NotificationPayload? decode(String? raw) {
     if (raw == null || raw.isEmpty) return null;

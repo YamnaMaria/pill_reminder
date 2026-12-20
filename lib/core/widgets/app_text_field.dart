@@ -50,33 +50,35 @@ class AppTextField extends StatelessWidget {
     ValueChanged<String>? onChanged,
     VoidCallback? onClear,
     ValueChanged<String>? onFieldSubmitted,
-  }) => AppTextField(
-    key: key,
-    controller: controller,
-    focusNode: focusNode,
-    hint: hint,
-    prefixIcon: Icons.search_rounded,
-    onChanged: onChanged,
-    onFieldSubmitted: onFieldSubmitted,
-    textInputAction: TextInputAction.search,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    style: const TextStyle(
-      color: AppColors.ink,
-      fontSize: 13,
-      fontWeight: FontWeight.w600,
-    ),
-    hintStyle: const TextStyle(color: AppColors.muted, fontSize: 13),
-    suffixIcon: controller != null && controller.text.isNotEmpty
-        ? IconButton(
-            onPressed: onClear,
-            icon: const Icon(
-              Icons.close_rounded,
-              color: AppColors.muted,
-              size: 19,
-            ),
-          )
-        : null,
-  );
+  }) =>
+      AppTextField(
+        key: key,
+        controller: controller,
+        focusNode: focusNode,
+        hint: hint,
+        prefixIcon: Icons.search_rounded,
+        onChanged: onChanged,
+        onFieldSubmitted: onFieldSubmitted,
+        textInputAction: TextInputAction.search,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        style: const TextStyle(
+          color: AppColors.ink,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+        hintStyle: const TextStyle(color: AppColors.muted, fontSize: 13),
+        suffixIcon: controller != null && controller.text.isNotEmpty
+            ? IconButton(
+                onPressed: onClear,
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: AppColors.muted,
+                  size: 19,
+                ),
+              )
+            : null,
+      );
 
   factory AppTextField.email({
     Key? key,
@@ -87,20 +89,21 @@ class AppTextField extends StatelessWidget {
     FormFieldValidator<String>? validator,
     ValueChanged<String>? onChanged,
     ValueChanged<String>? onFieldSubmitted,
-  }) => AppTextField(
-    key: key,
-    label: label,
-    hint: hint,
-    prefixIcon: Icons.email_outlined,
-    controller: controller,
-    focusNode: focusNode,
-    keyboardType: TextInputType.emailAddress,
-    textInputAction: TextInputAction.next,
-    autofillHints: const [AutofillHints.email],
-    validator: validator,
-    onChanged: onChanged,
-    onFieldSubmitted: onFieldSubmitted,
-  );
+  }) =>
+      AppTextField(
+        key: key,
+        label: label,
+        hint: hint,
+        prefixIcon: Icons.email_outlined,
+        controller: controller,
+        focusNode: focusNode,
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.next,
+        autofillHints: const [AutofillHints.email],
+        validator: validator,
+        onChanged: onChanged,
+        onFieldSubmitted: onFieldSubmitted,
+      );
 
   factory AppTextField.password({
     Key? key,
@@ -111,19 +114,20 @@ class AppTextField extends StatelessWidget {
     FormFieldValidator<String>? validator,
     ValueChanged<String>? onChanged,
     ValueChanged<String>? onFieldSubmitted,
-  }) => AppTextField(
-    key: key,
-    label: label,
-    hint: hint,
-    prefixIcon: Icons.lock_outline_rounded,
-    controller: controller,
-    focusNode: focusNode,
-    obscureText: true,
-    autofillHints: const [AutofillHints.password],
-    validator: validator,
-    onChanged: onChanged,
-    onFieldSubmitted: onFieldSubmitted,
-  );
+  }) =>
+      AppTextField(
+        key: key,
+        label: label,
+        hint: hint,
+        prefixIcon: Icons.lock_outline_rounded,
+        controller: controller,
+        focusNode: focusNode,
+        obscureText: true,
+        autofillHints: const [AutofillHints.password],
+        validator: validator,
+        onChanged: onChanged,
+        onFieldSubmitted: onFieldSubmitted,
+      );
 
   factory AppTextField.number({
     Key? key,
@@ -148,30 +152,31 @@ class AppTextField extends StatelessWidget {
       vertical: 17,
     ),
     double labelSpacing = 8,
-  }) => AppTextField(
-    key: key,
-    label: label,
-    helper: helper,
-    hint: hint,
-    suffixText: suffixText,
-    helperText: helperText,
-    prefixIcon: prefixIcon,
-    controller: controller,
-    focusNode: focusNode,
-    keyboardType: TextInputType.numberWithOptions(
-      decimal: decimal,
-      signed: false,
-    ),
-    textInputAction: textInputAction,
-    autofocus: autofocus,
-    validator: validator,
-    onChanged: onChanged,
-    onFieldSubmitted: onFieldSubmitted,
-    fillColor: fillColor,
-    radius: radius,
-    contentPadding: contentPadding,
-    labelSpacing: labelSpacing,
-  );
+  }) =>
+      AppTextField(
+        key: key,
+        label: label,
+        helper: helper,
+        hint: hint,
+        suffixText: suffixText,
+        helperText: helperText,
+        prefixIcon: prefixIcon,
+        controller: controller,
+        focusNode: focusNode,
+        keyboardType: TextInputType.numberWithOptions(
+          decimal: decimal,
+          signed: false,
+        ),
+        textInputAction: textInputAction,
+        autofocus: autofocus,
+        validator: validator,
+        onChanged: onChanged,
+        onFieldSubmitted: onFieldSubmitted,
+        fillColor: fillColor,
+        radius: radius,
+        contentPadding: contentPadding,
+        labelSpacing: labelSpacing,
+      );
 
   factory AppTextField.multiline({
     Key? key,
@@ -182,17 +187,18 @@ class AppTextField extends StatelessWidget {
     int maxLines = 4,
     FormFieldValidator<String>? validator,
     ValueChanged<String>? onChanged,
-  }) => AppTextField(
-    key: key,
-    label: label,
-    hint: hint,
-    controller: controller,
-    focusNode: focusNode,
-    maxLines: maxLines,
-    keyboardType: TextInputType.multiline,
-    validator: validator,
-    onChanged: onChanged,
-  );
+  }) =>
+      AppTextField(
+        key: key,
+        label: label,
+        hint: hint,
+        controller: controller,
+        focusNode: focusNode,
+        maxLines: maxLines,
+        keyboardType: TextInputType.multiline,
+        validator: validator,
+        onChanged: onChanged,
+      );
 
   final String? label;
   final String? helper;

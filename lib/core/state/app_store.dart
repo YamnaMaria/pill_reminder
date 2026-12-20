@@ -38,12 +38,7 @@ class AppStore extends ChangeNotifier {
   int nextMedicineBlockId = 1;
 
   // Health / BMI profile fields
-// Defaults are placeholders only. They are NOT user-entered measurements.
-  bool hasHeightMeasurement = false;
-  bool hasWeightMeasurement = false;
-
-  bool get healthProfileCompleted =>
-      hasHeightMeasurement && hasWeightMeasurement;
+  bool get healthProfileCompleted => hasHeightEntry && hasWeightEntry;
 
   double heightCm = 170.0;
   double weightKg = 70.0;
@@ -69,7 +64,6 @@ class AppStore extends ChangeNotifier {
 
   bool get hasBmiProfile => hasHeightEntry && hasWeightEntry;
 
-
   // Engagement & reliability metadata
   DateTime firstLaunchAt = DateTime.now();
   DateTime lastActiveAt = DateTime.now();
@@ -89,8 +83,8 @@ class AppStore extends ChangeNotifier {
     'medicineReminders': true,
     'sound': true,
     'vibration': false,
-    'healthEngagementReminders': true,
-    'bmiWeeklyCheckIn': true,
+    'healthEngagementReminders': false,
+    'bmiWeeklyCheckIn': false,
   };
 
   /// Optional callback invoked whenever schedule-relevant state changes.
@@ -276,9 +270,8 @@ class AppStore extends ChangeNotifier {
     }
 
     // Preserve today's already-marked doses from the original v1 format.
-    final loggedToday = medicineDoseLogs
-        .where((log) => log['day'] == today)
-        .toList();
+    final loggedToday =
+        medicineDoseLogs.where((log) => log['day'] == today).toList();
     for (final medicine in medicines) {
       final id = medicine['id']?.toString();
       final name = medicine['name']?.toString() ?? 'Medicine';
@@ -310,8 +303,23 @@ class AppStore extends ChangeNotifier {
     }
 
     for (final key in preferences.keys.toList()) {
-      final defaultVal = key == 'vibration' ? 'false' : 'true';
+      final defaultVal = (key == 'vibration' ||
+              key == 'healthEngagementReminders' ||
+              key == 'bmiWeeklyCheckIn')
+          ? 'false'
+          : 'true';
       preferences[key] = (values[key] ?? defaultVal) == 'true';
+    }
+    // Retire legacy health-engagement notifications without deleting their
+    // persisted keys (older installs may still contain them).
+    if (preferences['healthEngagementReminders'] == true ||
+        preferences['bmiWeeklyCheckIn'] == true) {
+      preferences['healthEngagementReminders'] = false;
+      preferences['bmiWeeklyCheckIn'] = false;
+      await _writeAll({
+        'healthEngagementReminders': 'false',
+        'bmiWeeklyCheckIn': 'false',
+      });
     }
     if (isInitial) {
       await _saveMedicineScheduleSnapshot();
@@ -727,143 +735,36 @@ class AppStore extends ChangeNotifier {
     bool? newAutoWaterFromWeight,
     bool recordWeightEntry = false,
   }) async {
-    // HEIGHT
+    // Height and weight are the only health values written by the current app.
+    // Legacy fields are still read during startup for backward compatibility;
+    // they are deliberately not migrated into new writes.
     if (clearHeight) {
-      heightCm = 170.0;
+      heightCm = 170;
       hasHeightEntry = false;
     } else if (newHeightCm != null) {
-      if (!newHeightCm.isFinite ||
-          newHeightCm < 90 ||
-          newHeightCm > 250) {
+      if (!newHeightCm.isFinite || newHeightCm < 90 || newHeightCm > 250) {
         throw ArgumentError('Height must be between 90 and 250 cm.');
       }
-
       heightCm = newHeightCm;
       hasHeightEntry = true;
     }
-
-    // WEIGHT
     if (clearWeight) {
-      weightKg = 70.0;
+      weightKg = 70;
       hasWeightEntry = false;
     } else if (newWeightKg != null) {
-      if (!newWeightKg.isFinite ||
-          newWeightKg < 25 ||
-          newWeightKg > 300) {
+      if (!newWeightKg.isFinite || newWeightKg < 25 || newWeightKg > 300) {
         throw ArgumentError('Weight must be between 25 and 300 kg.');
       }
-
       weightKg = newWeightKg;
       hasWeightEntry = true;
     }
-
-    // TARGET WEIGHT
-    if (clearTargetWeight) {
-      targetWeightKg = null;
-    } else if (newTargetWeightKg != null) {
-      if (!newTargetWeightKg.isFinite ||
-          newTargetWeightKg < 25 ||
-          newTargetWeightKg > 300) {
-        throw ArgumentError('Target weight must be between 25 and 300 kg.');
-      }
-
-      targetWeightKg = newTargetWeightKg;
-    }
-
-    // OTHER PROFILE SETTINGS
-    if (newAge != null) {
-      age = newAge.clamp(10, 110);
-    }
-
-    if (newGender != null) {
-      gender = newGender;
-    }
-
-    if (newActivityLevel != null) {
-      activityLevel = newActivityLevel;
-    }
-
-    if (newAutoWaterFromWeight != null) {
-      autoWaterFromWeight = newAutoWaterFromWeight;
-    }
-
-    // BMI is only meaningful when both measurements exist.
-    final currentBmi = bmi;
-
-    // WEIGHT HISTORY
-    // Do not record placeholder/default weight as a real measurement.
-    if (recordWeightEntry && hasBmiProfile && currentBmi != null) {
-      final today = _today();
-      final now = DateTime.now();
-
-      lastWeightLogAt = now;
-
-      final existingIdx = weightHistory.indexWhere(
-            (entry) => entry['date'] == today,
-      );
-
-      final record = <String, dynamic>{
-        'date': today,
-        'weightKg': double.parse(weightKg.toStringAsFixed(1)),
-        'bmi': double.parse(currentBmi.toStringAsFixed(1)),
-      };
-
-      if (existingIdx >= 0) {
-        weightHistory[existingIdx] = record;
-      } else {
-        weightHistory.add(record);
-      }
-
-      weightHistory.sort(
-            (a, b) => a['date'].toString().compareTo(b['date'].toString()),
-      );
-
-      if (weightHistory.length > 365) {
-        weightHistory.removeRange(0, weightHistory.length - 365);
-      }
-    }
-
-    // AUTOMATIC WATER GOAL
-    // Weight must be genuinely entered before it can influence hydration.
-    if (autoWaterFromWeight && hasWeightEntry) {
-      final bonus = switch (activityLevel) {
-        'light' => 250,
-        'moderate' => 450,
-        'active' => 700,
-        _ => 0,
-      };
-
-      final recommendedMl =
-      ((weightKg * 35).round() + bonus).clamp(1200, 6000);
-
-      goalMl = recommendedMl;
-      goalGlasses = (recommendedMl / glassMl).round().clamp(1, 30);
-
-      await _waterRepository.saveSettings(
-        glassMl: glassMl,
-        goalGlasses: goalGlasses,
-        goalMl: goalMl,
-        unit: waterUnit,
-      );
-    }
-
-    // SAVE HEALTH DATA
     await _writeAll({
       'heightCm': '$heightCm',
       'weightKg': '$weightKg',
       'hasHeightEntry': '$hasHeightEntry',
       'hasWeightEntry': '$hasWeightEntry',
-      'targetWeightKg': targetWeightKg?.toString() ?? '',
-      'age': '$age',
-      'gender': gender,
-      'activityLevel': activityLevel,
-      'autoWaterFromWeight': '$autoWaterFromWeight',
-      'weightHistory': jsonEncode(weightHistory),
-      'lastWeightLogAt': lastWeightLogAt?.toIso8601String() ?? '',
     });
-
     notifyListeners();
-    await onScheduleDirty?.call();
   }
 
   Future<void> markEngagementSent({
@@ -942,8 +843,8 @@ class AppStore extends ChangeNotifier {
       ..['medicineReminders'] = true
       ..['sound'] = true
       ..['vibration'] = false
-      ..['healthEngagementReminders'] = true
-      ..['bmiWeeklyCheckIn'] = true;
+      ..['healthEngagementReminders'] = false
+      ..['bmiWeeklyCheckIn'] = false;
     _activeWaterDay = _today();
     notifyListeners();
     await onScheduleDirty?.call();

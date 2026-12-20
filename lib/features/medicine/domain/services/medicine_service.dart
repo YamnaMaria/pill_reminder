@@ -67,7 +67,8 @@ class MedicineService {
 
     final medicineId = medicine['id']?.toString() ?? '';
     final event = <String, dynamic>{
-      'id': '${medicineId}_skip_${slotIndex}_${timestamp.microsecondsSinceEpoch}',
+      'id':
+          '${medicineId}_skip_${slotIndex}_${timestamp.microsecondsSinceEpoch}',
       'medicineId': medicineId,
       'medicineName': medicine['name']?.toString() ?? 'Medicine',
       'slotIndex': slotIndex,

@@ -32,8 +32,8 @@ class WaterTracker {
 
   String formatWaterAmount(double value, {WaterUnit? displayUnit}) =>
       (displayUnit ?? unit) == WaterUnit.glasses
-      ? WaterFormat.glasses(value)
-      : WaterFormat.milliliters(value);
+          ? WaterFormat.glasses(value)
+          : WaterFormat.milliliters(value);
 
   String get consumedText => unit == WaterUnit.glasses
       ? WaterFormat.glasses(glassesConsumed)
@@ -72,11 +72,12 @@ class WaterTracker {
     int? goalGlasses,
     int? goalMl,
     bool notify = true,
-  }) => _store.configureWater(
-    glass: glassSizeMl,
-    goal: goalGlasses,
-    goalMilliliters: goalMl,
-    unit: unit.name,
-    notify: notify,
-  );
+  }) =>
+      _store.configureWater(
+        glass: glassSizeMl,
+        goal: goalGlasses,
+        goalMilliliters: goalMl,
+        unit: unit.name,
+        notify: notify,
+      );
 }

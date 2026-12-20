@@ -3,7 +3,11 @@ import 'package:pill_reminder/core/utils/date_keys.dart';
 import 'notification_ids.dart';
 import 'notification_payload.dart';
 
-enum ScheduleDeliveryMode { exactAllowWhileIdle, alarmClock, inexactAllowWhileIdle }
+enum ScheduleDeliveryMode {
+  exactAllowWhileIdle,
+  alarmClock,
+  inexactAllowWhileIdle
+}
 
 class ScheduledNotificationSpec {
   const ScheduledNotificationSpec({
@@ -161,8 +165,8 @@ class ScheduleEngine {
       final primaryMode = !input.canScheduleExactAlarms
           ? ScheduleDeliveryMode.inexactAllowWhileIdle
           : (med.isCritical
-                ? ScheduleDeliveryMode.alarmClock
-                : ScheduleDeliveryMode.exactAllowWhileIdle);
+              ? ScheduleDeliveryMode.alarmClock
+              : ScheduleDeliveryMode.exactAllowWhileIdle);
       final followupMode = input.canScheduleExactAlarms
           ? ScheduleDeliveryMode.exactAllowWhileIdle
           : ScheduleDeliveryMode.inexactAllowWhileIdle;
@@ -172,8 +176,7 @@ class ScheduleEngine {
         final dayStr = dateKey(day);
 
         for (var slot = 0; slot < med.times.length; slot++) {
-          final isResolvedToday =
-              dayOffset == 0 &&
+          final isResolvedToday = dayOffset == 0 &&
               (med.takenSlotsToday.contains(slot) ||
                   med.skippedSlotsToday.contains(slot));
           if (isResolvedToday) continue;
@@ -263,7 +266,8 @@ class ScheduleEngine {
                 channelId: NotificationIds.channelPillFollowup,
                 scheduledAt: followup45,
                 title: 'Last reminder: ${med.name}',
-                body: 'Log your ${med.name} dose here before it is marked missed.',
+                body:
+                    'Log your ${med.name} dose here before it is marked missed.',
                 payload: NotificationPayload(
                   type: 'pill_followup',
                   medicineId: med.id,
@@ -447,8 +451,7 @@ class ScheduleEngine {
           channelId: NotificationIds.channelHealthEngagement,
           scheduledAt: nextBmi,
           title: 'Weekly health check-in',
-          body:
-              'Update your weight to keep your BMI & water goal accurate.',
+          body: 'Update your weight to keep your BMI & water goal accurate.',
           payload: const NotificationPayload(type: 'bmi_checkin'),
           deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
         ),
