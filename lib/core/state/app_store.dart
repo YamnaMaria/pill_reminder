@@ -29,7 +29,7 @@ class AppStore extends ChangeNotifier {
   int waterMl = 0; // Sum of immutable millilitre snapshots for today.
   int glassMl = 250;
   int goalGlasses = 9;
-  int goalMl = 2200;
+  int goalMl = 2250;
   String waterUnit = 'glasses';
   int waterReminderIntervalMinutes = 60;
   int medicineSnoozeMinutes = 10;
@@ -139,7 +139,7 @@ class AppStore extends ChangeNotifier {
     final values = await _repository.readAll();
     glassMl = int.tryParse(values['glassMl'] ?? '') ?? 250;
     goalGlasses = int.tryParse(values['goalGlasses'] ?? '') ?? 9;
-    goalMl = int.tryParse(values['goalMl'] ?? '') ?? 2200;
+    goalMl = int.tryParse(values['goalMl'] ?? '') ?? (glassMl * goalGlasses);
     waterUnit = values['waterUnit'] ?? 'glasses';
     waterReminderIntervalMinutes =
         int.tryParse(values['waterReminderIntervalMinutes'] ?? '') ?? 60;
@@ -685,6 +685,18 @@ class AppStore extends ChangeNotifier {
       goalMl = goalMilliliters;
     }
     if (unit != null) waterUnit = unit;
+
+    // Keep glasses and millilitre goals aligned with each other.
+    if (waterUnit == 'glasses') {
+      if (goalMilliliters == null) {
+        goalMl = (glassMl * goalGlasses).clamp(250, 10000);
+      }
+    } else {
+      if (goal == null && glassMl > 0) {
+        goalGlasses = (goalMl / glassMl).round().clamp(1, 30);
+      }
+    }
+
     _recalculateWaterMl();
     await _waterRepository.saveSettings(
       glassMl: glassMl,
@@ -703,9 +715,11 @@ class AppStore extends ChangeNotifier {
     String? sleep,
   }) async {
     if (waterIntervalMinutes != null) {
-      waterReminderIntervalMinutes = waterIntervalMinutes;
+      waterReminderIntervalMinutes = waterIntervalMinutes.clamp(30, 240);
     }
-    if (snoozeMinutes != null) medicineSnoozeMinutes = snoozeMinutes;
+    if (snoozeMinutes != null) {
+      medicineSnoozeMinutes = snoozeMinutes.clamp(5, 60);
+    }
     if (wake != null) wakeTime = wake;
     if (sleep != null) sleepTime = sleep;
     await _writeAll({

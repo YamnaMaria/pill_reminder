@@ -14,7 +14,8 @@ class AddMedicineScreen extends StatefulWidget {
   State<AddMedicineScreen> createState() => _AddMedicineScreenState();
 }
 
-class _AddMedicineScreenState extends State<AddMedicineScreen> {
+class _AddMedicineScreenState extends State<AddMedicineScreen>
+    with WidgetsBindingObserver {
   final _formKey = GlobalKey<FormState>();
   final _scrollController = ScrollController();
 
@@ -54,6 +55,8 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AndroidReliabilityService.instance.getStatus();
 
     final medicine = widget.existingMedicine;
 
@@ -70,7 +73,15 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      AndroidReliabilityService.instance.getStatus();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _nameController.dispose();
     _dosageController.dispose();
     _stockController.dispose();
@@ -181,8 +192,9 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     }
 
     if (_times.isNotEmpty) {
-      final allowed = await PermissionGate.ensureNotificationAccess(
+      final allowed = await PermissionGate.ensureMedicineReminderAccess(
         context,
+        requireExactAlarmPrompt: _isCritical,
         reason:
             'Enable notifications so HydroDose can alert you on time for ${_nameController.text.trim()}.',
       );
@@ -256,6 +268,21 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
               padding: const EdgeInsets.only(top: 8, bottom: 30),
               children: [
                 _IntroCard(isEditing: isEditing),
+                ValueListenableBuilder<AndroidReliabilityStatus>(
+                  valueListenable:
+                      AndroidReliabilityService.instance.statusNotifier,
+                  builder: (_, status, __) {
+                    if (!status.hasIssuesFor(PermissionScope.medicine)) {
+                      return const SizedBox.shrink();
+                    }
+                    return const Padding(
+                      padding: EdgeInsets.only(top: 14),
+                      child: PermissionDangerZone(
+                        scope: PermissionScope.medicine,
+                      ),
+                    );
+                  },
+                ),
                 const AppGap.md(),
                 _buildHelpCard(),
                 const AppGap.xxl(),

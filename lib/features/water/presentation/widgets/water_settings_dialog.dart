@@ -15,7 +15,8 @@ class WaterSettingsDialog extends StatefulWidget {
   State<WaterSettingsDialog> createState() => _WaterSettingsDialogState();
 }
 
-class _WaterSettingsDialogState extends State<WaterSettingsDialog> {
+class _WaterSettingsDialogState extends State<WaterSettingsDialog>
+    with WidgetsBindingObserver {
   late final TextEditingController _glassController;
   late final TextEditingController _glassesGoalController;
   late final TextEditingController _mlGoalController;
@@ -23,30 +24,126 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog> {
   late int _glassSize;
   late int _goalGlasses;
   late int _goalMl;
+  late TimeOfDay _wakeTime;
+  late TimeOfDay _sleepTime;
+  late int _intervalMinutes;
   bool _isSaving = false;
+
+  static const _intervalOptions = [30, 45, 60, 90, 120];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AndroidReliabilityService.instance.getStatus();
+
     final t = widget.tracker;
+    final store = AppStore.instance;
     _selectedUnit = t.unit;
     _glassSize = t.glassSizeMl;
     _goalGlasses = t.goalGlasses;
-    _goalMl = t.goalMl;
+    _goalMl = t.dailyGoalMl;
+    _wakeTime = _parseTime(store.wakeTime, fallbackHour: 7);
+    _sleepTime = _parseTime(store.sleepTime, fallbackHour: 22);
+    _intervalMinutes = _intervalOptions.contains(store.waterReminderIntervalMinutes)
+        ? store.waterReminderIntervalMinutes
+        : 60;
+
     _glassController = TextEditingController(text: '$_glassSize');
     _glassesGoalController = TextEditingController(text: '$_goalGlasses');
     _mlGoalController = TextEditingController(text: '$_goalMl');
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      AndroidReliabilityService.instance.getStatus();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _glassController.dispose();
     _glassesGoalController.dispose();
     _mlGoalController.dispose();
     super.dispose();
   }
 
+  TimeOfDay _parseTime(String raw, {required int fallbackHour}) {
+    final parts = raw.split(':');
+    final h = (int.tryParse(parts.first) ?? fallbackHour).clamp(0, 23);
+    final m = (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0).clamp(0, 59);
+    return TimeOfDay(hour: h, minute: m);
+  }
+
+  String _formatHm(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
   int _read(TextEditingController c) => int.tryParse(c.text.trim()) ?? 0;
+
+  void _onUnitChanged(WaterUnit nextUnit) {
+    if (nextUnit == _selectedUnit) return;
+    setState(() {
+      if (nextUnit == WaterUnit.milliliters) {
+        final gSize = _read(_glassController);
+        final gCount = _read(_glassesGoalController);
+        final alignedMl = (gSize > 0 && gCount > 0)
+            ? (gSize * gCount).clamp(250, 10000)
+            : _goalMl.clamp(250, 10000);
+        _goalMl = alignedMl;
+        _mlGoalController.text = '$alignedMl';
+      } else {
+        final currentMl = _read(_mlGoalController);
+        final safeGlass = _glassSize > 0 ? _glassSize : 250;
+        final alignedGlasses = currentMl > 0
+            ? (currentMl / safeGlass).round().clamp(1, 30)
+            : _goalGlasses.clamp(1, 30);
+        _goalGlasses = alignedGlasses;
+        _glassesGoalController.text = '$alignedGlasses';
+      }
+      _selectedUnit = nextUnit;
+    });
+  }
+
+  Future<void> _pickTime({required bool isWake}) async {
+    final initial = isWake ? _wakeTime : _sleepTime;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initial,
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.light(
+            primary: AppColors.primary,
+            onPrimary: AppColors.white,
+            surface: AppColors.surface,
+            onSurface: AppColors.ink,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (!mounted || picked == null) return;
+    setState(() {
+      if (isWake) {
+        _wakeTime = picked;
+      } else {
+        _sleepTime = picked;
+      }
+    });
+  }
+
+  int _estimatedRemindersPerDay() {
+    final startMin = _wakeTime.hour * 60 + _wakeTime.minute;
+    var endMin = _sleepTime.hour * 60 + _sleepTime.minute;
+    if (endMin < startMin) {
+      endMin += 24 * 60;
+    } else if (endMin == startMin) {
+      endMin += 15 * 60;
+    }
+    final activeMinutes = endMin - startMin;
+    return (activeMinutes ~/ _intervalMinutes).clamp(0, 99);
+  }
 
   Future<void> _save() async {
     if (_isSaving) return;
@@ -66,7 +163,7 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog> {
     }
 
     if (AppStore.instance.preferences['waterReminders'] ?? true) {
-      final allowed = await PermissionGate.ensureNotificationAccess(
+      final allowed = await PermissionGate.ensureWaterReminderAccess(
         context,
         reason: 'Allow notifications to keep your hydration reminders active.',
       );
@@ -80,7 +177,12 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog> {
         glassSizeMl: _selectedUnit == WaterUnit.glasses ? glassSize : null,
         goalGlasses: _selectedUnit == WaterUnit.glasses ? goalGlasses : null,
         goalMl: _selectedUnit == WaterUnit.milliliters ? goalMl : null,
-        notify: false,
+        notify: true,
+      );
+      await AppStore.instance.updateReminderSettings(
+        waterIntervalMinutes: _intervalMinutes,
+        wake: _formatHm(_wakeTime),
+        sleep: _formatHm(_sleepTime),
       );
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
@@ -113,10 +215,58 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog> {
         onChanged: onChanged,
       );
 
+  Widget _timeChip({
+    required String label,
+    required TimeOfDay time,
+    required VoidCallback onTap,
+  }) =>
+      InkWell(
+        onTap: _isSaving ? null : onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.canvas,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppText.caption(label, color: AppColors.muted),
+              const AppGap.xs(),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.access_time_rounded,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                  const AppGap.horizontal(6),
+                  Expanded(
+                    child: AppText.body.ink.bold(
+                      time.format(context),
+                      size: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final dailyTarget =
-        _glassSize > 0 && _goalGlasses > 0 ? _glassSize * _goalGlasses : 0;
+    final safeGlass = _glassSize > 0 ? _glassSize : 250;
+    final dailyTargetMl = _selectedUnit == WaterUnit.glasses
+        ? (_glassSize > 0 && _goalGlasses > 0 ? _glassSize * _goalGlasses : 0)
+        : _goalMl;
+    final alignedGlasses =
+        dailyTargetMl > 0 ? (dailyTargetMl / safeGlass).round() : 0;
+    final reminderCount = _estimatedRemindersPerDay();
+    final showWaterDanger =
+        AppStore.instance.preferences['waterReminders'] ?? true;
 
     return AlertDialog(
       backgroundColor: AppColors.surface,
@@ -131,8 +281,25 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (showWaterDanger)
+              ValueListenableBuilder<AndroidReliabilityStatus>(
+                valueListenable:
+                    AndroidReliabilityService.instance.statusNotifier,
+                builder: (_, status, __) {
+                  if (!status.hasIssuesFor(PermissionScope.water)) {
+                    return const SizedBox.shrink();
+                  }
+                  return const Padding(
+                    padding: EdgeInsets.only(bottom: 14),
+                    child: PermissionDangerZone(
+                      scope: PermissionScope.water,
+                      compact: true,
+                    ),
+                  );
+                },
+              ),
             AppText.bodySmall.muted(
-              'Choose how you want to measure your daily water intake.',
+              'Align your daily goal, glass size, and active reminder window.',
               height: 1.45,
             ),
             const AppGap.lg(),
@@ -150,9 +317,8 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog> {
                 ),
               ],
               selected: {_selectedUnit},
-              onSelectionChanged: _isSaving
-                  ? null
-                  : (v) => setState(() => _selectedUnit = v.first),
+              onSelectionChanged:
+                  _isSaving ? null : (v) => _onUnitChanged(v.first),
               showSelectedIcon: false,
             ),
             const AppGap.xl(),
@@ -174,28 +340,95 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog> {
                 onChanged: (v) =>
                     setState(() => _goalGlasses = int.tryParse(v) ?? 0),
               ),
-              const AppGap.md(),
-              AppCard.tinted(
-                color: AppColors.lilac,
-                padding: const EdgeInsets.all(13),
-                radius: 14,
-                child: SizedBox(
-                  width: double.infinity,
-                  child: AppText.subtitle.primaryDeep.bold(
-                    'Your daily target: $dailyTarget ml',
-                    size: 13,
-                  ),
-                ),
-              ),
             ] else
               _numberField(
                 controller: _mlGoalController,
                 label: 'Daily water goal',
                 suffix: 'ml',
-                helper: 'For example, 2000 ml = 2 litres.',
+                helper: 'For example, 2250 ml ≈ 9 glasses of $safeGlass ml.',
                 onChanged: (v) =>
                     setState(() => _goalMl = int.tryParse(v) ?? 0),
               ),
+            const AppGap.lg(),
+            AppText.label.muted('REMINDER WINDOW'),
+            const AppGap.sm(),
+            Row(
+              children: [
+                Expanded(
+                  child: _timeChip(
+                    label: 'Wake-up',
+                    time: _wakeTime,
+                    onTap: () => _pickTime(isWake: true),
+                  ),
+                ),
+                const AppGap.horizontal(10),
+                Expanded(
+                  child: _timeChip(
+                    label: 'Sleep',
+                    time: _sleepTime,
+                    onTap: () => _pickTime(isWake: false),
+                  ),
+                ),
+              ],
+            ),
+            const AppGap.md(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.canvas,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.line),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: AppText.bodySmall.ink('Reminder interval'),
+                  ),
+                  DropdownButton<int>(
+                    value: _intervalMinutes,
+                    underline: const SizedBox.shrink(),
+                    items: _intervalOptions
+                        .map(
+                          (v) => DropdownMenuItem(
+                            value: v,
+                            child: Text('Every $v min'),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: _isSaving
+                        ? null
+                        : (v) {
+                            if (v != null) {
+                              setState(() => _intervalMinutes = v);
+                            }
+                          },
+                  ),
+                ],
+              ),
+            ),
+            const AppGap.md(),
+            AppCard.tinted(
+              color: AppColors.lilac,
+              padding: const EdgeInsets.all(13),
+              radius: 14,
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText.subtitle.primaryDeep.bold(
+                      'Daily target: $dailyTargetMl ml ($alignedGlasses ${alignedGlasses == 1 ? 'glass' : 'glasses'})',
+                      size: 13,
+                    ),
+                    const AppGap.xs(),
+                    AppText.caption(
+                      '$reminderCount reminders/day between ${_wakeTime.format(context)} and ${_sleepTime.format(context)}',
+                      color: AppColors.primaryDeep,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),

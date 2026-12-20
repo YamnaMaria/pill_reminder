@@ -26,6 +26,7 @@ class _MainShellState extends State<MainShell>
   final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   int _index = 0;
+  bool _exitDialogOpen = false;
 
   AndroidReliabilityStatus _reliabilityStatus =
       AndroidReliabilityStatus.fallback;
@@ -114,6 +115,83 @@ class _MainShellState extends State<MainShell>
     }
   }
 
+  Future<void> _handleBackPress(bool didPop, dynamic _) async {
+    if (didPop) return;
+
+    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+      _scaffoldKey.currentState?.closeDrawer();
+      return;
+    }
+
+    if (_index != 0) {
+      _changeTab(0);
+      return;
+    }
+
+    if (_exitDialogOpen || !mounted) return;
+    _exitDialogOpen = true;
+    try {
+      final shouldExit = await AppDialog.show<bool>(
+        context,
+        barrierDismissible: true,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          surfaceTintColor: AppColors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.large),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
+          contentPadding: const EdgeInsets.fromLTRB(22, 6, 22, 16),
+          actionsPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+          title: Row(
+            children: [
+              AppIcon.box(
+                Icons.exit_to_app_rounded,
+                boxSize: 40,
+                size: 20,
+                color: AppColors.primary,
+                background: AppColors.blush,
+                radius: 13,
+              ),
+              const AppGap.horizontal(12),
+              Expanded(
+                child: AppText.title.ink(
+                  'Exit HydroDose?',
+                  weight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          content: AppText.body.muted(
+            'Your medication and hydration reminders will continue running in the background.',
+            height: 1.45,
+          ),
+          actions: [
+            AppButton.secondary(
+              'Stay',
+              foregroundColor: AppColors.muted,
+              onPressed: () => Navigator.pop(dialogContext, false),
+            ),
+            AppButton.primary(
+              'Exit App',
+              expand: false,
+              height: 42,
+              radius: 12,
+              backgroundColor: AppColors.primary,
+              onPressed: () => Navigator.pop(dialogContext, true),
+            ),
+          ],
+        ),
+      );
+
+      if (shouldExit == true && mounted) {
+        await SystemNavigator.pop();
+      }
+    } finally {
+      _exitDialogOpen = false;
+    }
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -125,42 +203,46 @@ class _MainShellState extends State<MainShell>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        key: _scaffoldKey,
-        extendBody: true,
-        backgroundColor: AppColors.canvas,
-        drawerEnableOpenDragGesture: true,
-        drawer: _AppDrawer(
-          hasBlocker: _reliabilityStatus.hasCriticalBlocker,
-          hasWarning: _reliabilityStatus.hasWarning,
-          onSettingsTap: _openSettings,
-        ),
-        body: FlowingBackground(
-          child: SafeArea(
-            bottom: false,
-            child: IndexedStack(
-              index: _index,
-              children: List.generate(
-                _pages.length,
-                (i) => TickerMode(
-                  enabled: _index == i,
-                  child: IgnorePointer(
-                    ignoring: _index != i,
-                    child: _pages[i],
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: _handleBackPress,
+        child: Scaffold(
+          key: _scaffoldKey,
+          extendBody: true,
+          backgroundColor: AppColors.canvas,
+          drawerEnableOpenDragGesture: true,
+          drawer: _AppDrawer(
+            hasBlocker: _reliabilityStatus.hasCriticalBlocker,
+            hasWarning: _reliabilityStatus.hasWarning,
+            onSettingsTap: _openSettings,
+          ),
+          body: FlowingBackground(
+            child: SafeArea(
+              bottom: false,
+              child: IndexedStack(
+                index: _index,
+                children: List.generate(
+                  _pages.length,
+                  (i) => TickerMode(
+                    enabled: _index == i,
+                    child: IgnorePointer(
+                      ignoring: _index != i,
+                      child: _pages[i],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(13, 0, 13, 10),
-            child: CurvedNavigation(
-              selectedIndex: _index,
-              glowController: _glowController,
-              onSelect: _changeTab,
+          bottomNavigationBar: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(13, 0, 13, 10),
+              child: CurvedNavigation(
+                selectedIndex: _index,
+                glowController: _glowController,
+                onSelect: _changeTab,
+              ),
             ),
           ),
         ),

@@ -304,9 +304,20 @@ class ScheduleEngine {
       final day = today.add(Duration(days: dayOffset));
       final start = DateTime(day.year, day.month, day.day, wake.$1, wake.$2);
       var end = DateTime(day.year, day.month, day.day, sleep.$1, sleep.$2);
-      if (!end.isAfter(start)) {
+      if (end.isBefore(start)) {
+        // Sleep time is after midnight (e.g. wake 07:00, sleep 01:00).
+        end = end.add(const Duration(days: 1));
+      } else if (end.isAtSameMomentAs(start)) {
         end = start.add(const Duration(hours: 15));
       }
+
+      final dynamicWaterActions = [
+        NotificationActionSpec(
+          id: 'water_add_250',
+          label: '+${input.waterGlassMl} ml',
+        ),
+        const NotificationActionSpec(id: 'water_snooze', label: 'Snooze'),
+      ];
 
       // First reminder one interval after wake time, up to sleep time.
       var cursor = start.add(Duration(minutes: interval));
@@ -331,7 +342,7 @@ class ScheduleEngine {
               ),
               // Always inexactAllowWhileIdle so water never wastes exact-alarm quota.
               deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
-              actions: waterActions,
+              actions: dynamicWaterActions,
             ),
           );
         }
@@ -542,6 +553,16 @@ class ScheduleEngine {
       ..write(input.medicineRemindersEnabled)
       ..write('|')
       ..write(input.waterRemindersEnabled)
+      ..write('|')
+      ..write(input.waterTargetMl)
+      ..write('|')
+      ..write(input.waterGlassMl)
+      ..write('|')
+      ..write(input.waterIntervalMinutes)
+      ..write('|')
+      ..write(input.wakeTime)
+      ..write('|')
+      ..write(input.sleepTime)
       ..write('|')
       ..write(input.healthEngagementEnabled)
       ..write('|')

@@ -1,5 +1,11 @@
+import 'package:flutter/material.dart';
 
+/// Unit system for height input/display.
 enum HeightUnit { cm, ftIn }
+
+/// Immutable height value with conversion helpers.
+///
+/// Stored canonically in centimetres. UI can render either cm or ft/in.
 class HeightValue {
   const HeightValue.cm(this.cm) : assert(cm >= 0);
 

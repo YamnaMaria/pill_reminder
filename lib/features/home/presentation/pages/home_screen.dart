@@ -75,6 +75,7 @@ class HomeScreen extends StatelessWidget {
                 onAction: onOpenMenu,
               ),
               const AppGap.vertical(23),
+              const HomePermissionBanner(),
               HomeHeroCard(tracker: tracker),
               const AppGap.vertical(25),
               const AppSectionHeader('Today, gently'),

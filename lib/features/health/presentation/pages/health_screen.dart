@@ -119,10 +119,25 @@ class _HealthScreenState extends State<HealthScreen> {
               ListView(
                 padding: _Health.pagePadding,
                 children: [
-                  AppPageHeader(
-                    title: 'Understand your BMI.',
-                    subtitle: 'Track your measurements and wellness.',
-                    actionIcon: null,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (Navigator.of(context).canPop())
+                        IconButton(
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(
+                            Icons.arrow_back_rounded,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      const Expanded(
+                        child: AppPageHeader(
+                          title: 'Understand your BMI.',
+                          subtitle: 'Track your measurements and wellness.',
+                          actionIcon: null,
+                        ),
+                      ),
+                    ],
                   ),
                   const AppGap.xxl(),
                   _heroCard(bmi),

@@ -64,9 +64,14 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   }
 
   Future<void> _toggle(String key, bool value) async {
-    if (value && !await PermissionGate.ensureNotificationAccess(context)) {
-      await _refresh();
-      return;
+    if (value) {
+      final allowed = key == 'waterReminders'
+          ? await PermissionGate.ensureWaterReminderAccess(context)
+          : await PermissionGate.ensureMedicineReminderAccess(context);
+      if (!allowed) {
+        await _refresh();
+        return;
+      }
     }
     await AppStore.instance.setPreference(key, value);
     await _refresh();
@@ -82,33 +87,28 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
             return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppCard.tinted(
-                      color: _status.notificationsEnabled
-                          ? AppColors.ice
-                          : AppColors.warmTint,
-                      child: Row(children: [
-                        Icon(
-                            _status.notificationsEnabled
-                                ? Icons.check_circle_outline
-                                : Icons.warning_amber_rounded,
-                            color: _status.notificationsEnabled
-                                ? AppColors.waterDeep
-                                : AppColors.warm),
-                        const AppGap.horizontal(10),
-                        Expanded(
-                            child: AppText.bodySmall(_status
-                                    .notificationsEnabled
-                                ? 'Notifications are allowed.'
-                                : 'Notifications are currently blocked. Enable permission to receive reminders.')),
-                        if (!_status.notificationsEnabled)
-                          TextButton(
-                              onPressed: () async {
-                                await PermissionGate.ensureNotificationAccess(
-                                    context);
-                                await _refresh();
-                              },
-                              child: const Text('Allow'))
-                      ])),
+                  ValueListenableBuilder<AndroidReliabilityStatus>(
+                    valueListenable:
+                        AndroidReliabilityService.instance.statusNotifier,
+                    builder: (_, liveStatus, __) {
+                      if (liveStatus.hasIssuesFor(PermissionScope.all)) {
+                        return const PermissionDangerZone(
+                          scope: PermissionScope.all,
+                        );
+                      }
+                      return AppCard.tinted(
+                        color: AppColors.ice,
+                        child: Row(children: [
+                          const Icon(Icons.check_circle_outline,
+                              color: AppColors.waterDeep),
+                          const AppGap.horizontal(10),
+                          Expanded(
+                              child: AppText.bodySmall(
+                                  'All reminder permissions are active.')),
+                        ]),
+                      );
+                    },
+                  ),
                   const AppGap.md(),
                   _toggleTile('Water reminders', 'waterReminders',
                       store.preferences['waterReminders'] ?? true),
@@ -140,14 +140,21 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                               () => AndroidReliabilityService.instance
                                   .openChannelSettings(
                                       NotificationIds.channelPillCritical)),
+                        if (_status.isWaterChannelMuted)
+                          _statusTile(
+                              'Water reminders channel',
+                              false,
+                              'Open channel',
+                              () => AndroidReliabilityService.instance
+                                  .openChannelSettings(
+                                      NotificationIds.channelWaterReminders)),
                         Padding(
                             padding: const EdgeInsets.all(12),
                             child: AppButton.secondary(
                                 'Send test medication alert',
                                 onPressed: () async {
-                              final allowed =
-                                  await PermissionGate.ensureNotificationAccess(
-                                      context);
+                              final allowed = await PermissionGate
+                                  .ensureMedicineReminderAccess(context);
                               if (!allowed) return;
                               await NotificationService.instance
                                   .sendTestPillAlert();
@@ -172,8 +179,36 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
               : TextButton(onPressed: callback, child: Text(action)));
 }
 
-class MedicationSettingsScreen extends StatelessWidget {
+class MedicationSettingsScreen extends StatefulWidget {
   const MedicationSettingsScreen({super.key});
+
+  @override
+  State<MedicationSettingsScreen> createState() =>
+      _MedicationSettingsScreenState();
+}
+
+class _MedicationSettingsScreenState extends State<MedicationSettingsScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AndroidReliabilityService.instance.getStatus();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      AndroidReliabilityService.instance.getStatus();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => _SettingsPage(
       title: 'Medication',
@@ -181,74 +216,154 @@ class MedicationSettingsScreen extends StatelessWidget {
           listenable: AppStore.instance,
           builder: (context, _) {
             final s = AppStore.instance;
-            return Column(children: [
-              AppTile(
-                  title: 'Medication reminders',
-                  subtitle: 'Enable scheduled medication alerts',
-                  trailing: AppToggle(
-                      value: s.preferences['medicineReminders'] ?? true,
-                      onChanged: (v) async {
-                        if (v &&
-                            !await PermissionGate.ensureNotificationAccess(
-                                context)) return;
-                        await s.setPreference('medicineReminders', v);
-                      }),
-                  padding: const EdgeInsets.symmetric(vertical: 13)),
-              AppTile(
-                  title: 'Default snooze',
-                  subtitle: 'Minutes to delay a reminder',
-                  trailing: DropdownButton<int>(
-                      value: s.medicineSnoozeMinutes,
-                      items: const [5, 10, 15, 30]
-                          .map((v) =>
-                              DropdownMenuItem(value: v, child: Text('$v min')))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null)
-                          s.updateReminderSettings(snoozeMinutes: v);
-                      }),
-                  padding: const EdgeInsets.symmetric(vertical: 13)),
-              AppTile(
-                  title: 'Reminder sound',
-                  trailing: AppToggle(
-                      value: s.preferences['sound'] ?? true,
-                      onChanged: (v) => s.setPreference('sound', v)),
-                  padding: const EdgeInsets.symmetric(vertical: 13)),
-              AppTile(
-                  title: 'Vibration',
-                  trailing: AppToggle(
-                      value: s.preferences['vibration'] ?? false,
-                      onChanged: (v) => s.setPreference('vibration', v)),
-                  padding: const EdgeInsets.symmetric(vertical: 13)),
-            ]);
+            final snoozeValue = const [5, 10, 15, 30]
+                    .contains(s.medicineSnoozeMinutes)
+                ? s.medicineSnoozeMinutes
+                : 10;
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ValueListenableBuilder<AndroidReliabilityStatus>(
+                    valueListenable:
+                        AndroidReliabilityService.instance.statusNotifier,
+                    builder: (_, status, __) {
+                      if (!status.hasIssuesFor(PermissionScope.medicine)) {
+                        return const SizedBox.shrink();
+                      }
+                      return const Padding(
+                        padding: EdgeInsets.only(bottom: 14),
+                        child: PermissionDangerZone(
+                          scope: PermissionScope.medicine,
+                        ),
+                      );
+                    },
+                  ),
+                  AppTile(
+                      title: 'Medication reminders',
+                      subtitle: 'Enable scheduled medication alerts',
+                      trailing: AppToggle(
+                          value: s.preferences['medicineReminders'] ?? true,
+                          onChanged: (v) async {
+                            if (v &&
+                                !await PermissionGate
+                                    .ensureMedicineReminderAccess(context)) {
+                              return;
+                            }
+                            await s.setPreference('medicineReminders', v);
+                          }),
+                      padding: const EdgeInsets.symmetric(vertical: 13)),
+                  AppTile(
+                      title: 'Default snooze',
+                      subtitle: 'Minutes to delay a reminder',
+                      trailing: DropdownButton<int>(
+                          value: snoozeValue,
+                          items: const [5, 10, 15, 30]
+                              .map((v) => DropdownMenuItem(
+                                  value: v, child: Text('$v min')))
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null)
+                              s.updateReminderSettings(snoozeMinutes: v);
+                          }),
+                      padding: const EdgeInsets.symmetric(vertical: 13)),
+                  AppTile(
+                      title: 'Reminder sound',
+                      trailing: AppToggle(
+                          value: s.preferences['sound'] ?? true,
+                          onChanged: (v) => s.setPreference('sound', v)),
+                      padding: const EdgeInsets.symmetric(vertical: 13)),
+                  AppTile(
+                      title: 'Vibration',
+                      trailing: AppToggle(
+                          value: s.preferences['vibration'] ?? false,
+                          onChanged: (v) => s.setPreference('vibration', v)),
+                      padding: const EdgeInsets.symmetric(vertical: 13)),
+                ]);
           }));
 }
 
-class WaterSettingsScreen extends StatelessWidget {
+class WaterSettingsScreen extends StatefulWidget {
   const WaterSettingsScreen({super.key});
+
+  @override
+  State<WaterSettingsScreen> createState() => _WaterSettingsScreenState();
+}
+
+class _WaterSettingsScreenState extends State<WaterSettingsScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AndroidReliabilityService.instance.getStatus();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      AndroidReliabilityService.instance.getStatus();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  TimeOfDay _parseHm(String raw, {required int fallbackHour}) {
+    final parts = raw.split(':');
+    final h = (int.tryParse(parts.first) ?? fallbackHour).clamp(0, 23);
+    final m = (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0).clamp(0, 59);
+    return TimeOfDay(hour: h, minute: m);
+  }
+
+  int _estimatedReminders(AppStore s) {
+    final wake = _parseHm(s.wakeTime, fallbackHour: 7);
+    final sleep = _parseHm(s.sleepTime, fallbackHour: 22);
+    final startMin = wake.hour * 60 + wake.minute;
+    var endMin = sleep.hour * 60 + sleep.minute;
+    if (endMin < startMin) {
+      endMin += 24 * 60;
+    } else if (endMin == startMin) {
+      endMin += 15 * 60;
+    }
+    final interval = s.waterReminderIntervalMinutes.clamp(30, 240);
+    return ((endMin - startMin) ~/ interval).clamp(0, 99);
+  }
+
+  Future<bool> _ensureWaterPermissionIfActive(BuildContext context) async {
+    if (!(AppStore.instance.preferences['waterReminders'] ?? true)) {
+      return true;
+    }
+    return PermissionGate.ensureWaterReminderAccess(
+      context,
+      reason: 'Allow notifications to keep your hydration schedule active.',
+    );
+  }
+
   Future<void> _edit(BuildContext context) async {
-    await showDialog<bool>(
-        context: context,
-        builder: (_) => WaterSettingsDialog(tracker: WaterTracker.instance));
+    await AppDialog.show<bool>(
+      context,
+      barrierDismissible: false,
+      builder: (_) => WaterSettingsDialog(tracker: WaterTracker.instance),
+    );
   }
 
   Future<void> _time(BuildContext context, bool wake) async {
     final s = AppStore.instance;
     final raw = wake ? s.wakeTime : s.sleepTime;
-    final parts = raw.split(':');
-    final picked = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay(
-            hour: int.tryParse(parts.first) ?? (wake ? 7 : 22),
-            minute: int.tryParse(parts.last) ?? 0));
-    if (picked != null)
-      await s.updateReminderSettings(
-          wake: wake
-              ? '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}'
-              : null,
-          sleep: wake
-              ? null
-              : '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}');
+    final initial = _parseHm(raw, fallbackHour: wake ? 7 : 22);
+    final picked = await showTimePicker(context: context, initialTime: initial);
+    if (picked == null || !context.mounted) return;
+    if (!await _ensureWaterPermissionIfActive(context)) return;
+
+    final formatted =
+        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    await s.updateReminderSettings(
+      wake: wake ? formatted : null,
+      sleep: wake ? null : formatted,
+    );
   }
 
   @override
@@ -258,39 +373,90 @@ class WaterSettingsScreen extends StatelessWidget {
           listenable: AppStore.instance,
           builder: (context, _) {
             final s = AppStore.instance;
-            return Column(children: [
-              AppTile(
-                  title: 'Daily target & display unit',
-                  subtitle: '${s.targetMl} ml · ${s.waterUnit}',
-                  onTap: () => _edit(context),
-                  showChevronWhenNoTrailing: true,
-                  padding: const EdgeInsets.symmetric(vertical: 14)),
-              AppTile(
-                  title: 'Reminder interval',
-                  trailing: DropdownButton<int>(
-                      value: s.waterReminderIntervalMinutes,
-                      items: const [30, 45, 60, 90, 120]
-                          .map((v) =>
-                              DropdownMenuItem(value: v, child: Text('$v min')))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null)
-                          s.updateReminderSettings(waterIntervalMinutes: v);
-                      }),
-                  padding: const EdgeInsets.symmetric(vertical: 14)),
-              AppTile(
-                  title: 'Wake-up time',
-                  subtitle: s.wakeTime,
-                  onTap: () => _time(context, true),
-                  showChevronWhenNoTrailing: true,
-                  padding: const EdgeInsets.symmetric(vertical: 14)),
-              AppTile(
-                  title: 'Sleep time',
-                  subtitle: s.sleepTime,
-                  onTap: () => _time(context, false),
-                  showChevronWhenNoTrailing: true,
-                  padding: const EdgeInsets.symmetric(vertical: 14)),
-            ]);
+            final wakeTod = _parseHm(s.wakeTime, fallbackHour: 7);
+            final sleepTod = _parseHm(s.sleepTime, fallbackHour: 22);
+            final intervalValue = const [30, 45, 60, 90, 120]
+                    .contains(s.waterReminderIntervalMinutes)
+                ? s.waterReminderIntervalMinutes
+                : 60;
+            final remindersCount = _estimatedReminders(s);
+            final glassesCount =
+                s.glassMl > 0 ? (s.targetMl / s.glassMl).round() : s.goalGlasses;
+
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ValueListenableBuilder<AndroidReliabilityStatus>(
+                    valueListenable:
+                        AndroidReliabilityService.instance.statusNotifier,
+                    builder: (_, status, __) {
+                      if (!status.hasIssuesFor(PermissionScope.water)) {
+                        return const SizedBox.shrink();
+                      }
+                      return const Padding(
+                        padding: EdgeInsets.only(bottom: 14),
+                        child: PermissionDangerZone(
+                          scope: PermissionScope.water,
+                        ),
+                      );
+                    },
+                  ),
+                  AppTile(
+                      title: 'Daily target & display unit',
+                      subtitle:
+                          '${s.targetMl} ml ($glassesCount ${glassesCount == 1 ? 'glass' : 'glasses'}) · ${s.waterUnit}',
+                      onTap: () => _edit(context),
+                      showChevronWhenNoTrailing: true,
+                      padding: const EdgeInsets.symmetric(vertical: 14)),
+                  AppTile(
+                      title: 'Reminder interval',
+                      trailing: DropdownButton<int>(
+                          value: intervalValue,
+                          items: const [30, 45, 60, 90, 120]
+                              .map((v) => DropdownMenuItem(
+                                  value: v, child: Text('$v min')))
+                              .toList(),
+                          onChanged: (v) async {
+                            if (v == null) return;
+                            if (!await _ensureWaterPermissionIfActive(context))
+                              return;
+                            await s.updateReminderSettings(
+                                waterIntervalMinutes: v);
+                          }),
+                      padding: const EdgeInsets.symmetric(vertical: 14)),
+                  AppTile(
+                      title: 'Wake-up time',
+                      subtitle: wakeTod.format(context),
+                      onTap: () => _time(context, true),
+                      showChevronWhenNoTrailing: true,
+                      padding: const EdgeInsets.symmetric(vertical: 14)),
+                  AppTile(
+                      title: 'Sleep time',
+                      subtitle: sleepTod.format(context),
+                      onTap: () => _time(context, false),
+                      showChevronWhenNoTrailing: true,
+                      padding: const EdgeInsets.symmetric(vertical: 14)),
+                  const AppGap.lg(),
+                  AppCard.tinted(
+                    color: AppColors.ice,
+                    padding: const EdgeInsets.all(14),
+                    radius: 16,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText.label.water.bold('HYDRATION PLAN SUMMARY'),
+                        const AppGap.xs(),
+                        AppText.bodySmall.ink(
+                          'Goal: ${s.targetMl} ml ($glassesCount × ${s.glassMl} ml)',
+                        ),
+                        const AppGap.xs(),
+                        AppText.caption(
+                          'Active window: ${wakeTod.format(context)} – ${sleepTod.format(context)} · $remindersCount reminders/day (every $intervalValue min)',
+                        ),
+                      ],
+                    ),
+                  ),
+                ]);
           }));
 }
 

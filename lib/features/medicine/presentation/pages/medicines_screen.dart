@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pill_reminder/core/notifications/index.dart';
 import 'package:pill_reminder/core/routing/app_routes.dart';
 import 'package:pill_reminder/core/state/app_store.dart';
 import 'package:pill_reminder/core/theme/index.dart';
@@ -20,6 +20,8 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
   final _searchController = TextEditingController();
   final _store = AppStore.instance;
 
+  String _filter = 'All';
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -29,16 +31,18 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
   List<MedicineEntry> _readMedicines() =>
       _store.medicines.map(MedicineEntry.fromMap).toList();
 
-  List<MedicineEntry> _searchMedicines(
-      List<MedicineEntry> medicines,
-      ) {
+  List<MedicineEntry> _applyFilters(List<MedicineEntry> medicines) {
     final query = _searchController.text.trim().toLowerCase();
 
-    if (query.isEmpty) return medicines;
+    return medicines.where((medicine) {
+      final matchesSearch = medicine.name.toLowerCase().contains(query);
+      final matchesFilter = _filter == 'All' ||
+          (_filter == 'Low stock' &&
+              medicine.stock != null &&
+              medicine.stock! <= 10);
 
-    return medicines
-        .where((medicine) => medicine.name.toLowerCase().contains(query))
-        .toList();
+      return matchesSearch && matchesFilter;
+    }).toList();
   }
 
   Future<void> _persist(List<MedicineEntry> updated) async {
@@ -93,9 +97,8 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
 
     if (!confirmed || !mounted) return;
 
-    final current = _readMedicines()
-        .where((item) => item.id != medicine.id)
-        .toList();
+    final current =
+        _readMedicines().where((item) => item.id != medicine.id).toList();
 
     await _persist(current);
 
@@ -105,10 +108,10 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
   }
 
   Future<void> _handleSlotTap(
-      MedicineEntry medicine,
-      int slotIndex,
-      bool isTaken,
-      ) async {
+    MedicineEntry medicine,
+    int slotIndex,
+    bool isTaken,
+  ) async {
     if (slotIndex < 0 || slotIndex >= medicine.times.length) return;
 
     if (!isTaken) {
@@ -144,297 +147,230 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
   void _clearSearch() {
     setState(() {
       _searchController.clear();
+      _filter = 'All';
     });
   }
 
-  Widget _buildSearch() => SizedBox(
-    height: 50,
-    child: AppTextField.search(
-      controller: _searchController,
-      hint: 'Search medicines...',
-      onChanged: (_) => setState(() {}),
-      onClear: () => setState(_searchController.clear),
-    ),
-  );
+  Widget _buildSearchAndFilters() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 54,
+            child: AppTextField.search(
+              controller: _searchController,
+              hint: 'Search medicines...',
+              onChanged: (_) => setState(() {}),
+              onClear: () => setState(_searchController.clear),
+            ),
+          ),
+          const AppGap.vertical(13),
+          Row(
+            children: [
+              _filterChip('All'),
+              const AppGap.horizontal(9),
+              _filterChip('Low stock'),
+            ],
+          ),
+        ],
+      );
+
+  Widget _filterChip(String value) => AppChip(
+        label: value,
+        selected: _filter == value,
+        unselectedWeight: FontWeight.w700,
+        onSelected: (_) => setState(() => _filter = value),
+      );
 
   Widget _buildEmptyState(bool hasNoMedicines) => AppCard.soft(
-    padding: EdgeInsets.zero,
-    radius: 22,
-    child: SizedBox(
-      width: double.infinity,
-      child: AppEmptyState(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 24,
-          vertical: 28,
-        ),
-        icon: hasNoMedicines
-            ? Icons.medication_outlined
-            : Icons.search_off_rounded,
-        iconColor: AppColors.rose,
-        iconBackground: AppColors.blush.withValues(alpha: 0.45),
-        iconSize: 36,
-        title: hasNoMedicines
-            ? 'Your medicine list is empty'
-            : 'No medicines found',
-        message: hasNoMedicines
-            ? 'Add your first medicine to start managing your daily reminders.'
-            : 'Try another medicine name.',
-        action: hasNoMedicines
-            ? AppButton.primary(
-          'Add your first medicine',
-          icon: Icons.add_rounded,
-          iconSize: 18,
-          expand: false,
-          height: 44,
-          radius: 13,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 18,
-            vertical: 13,
+        padding: EdgeInsets.zero,
+        radius: 22,
+        child: SizedBox(
+          width: double.infinity,
+          child: AppEmptyState(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 32,
+            ),
+            icon: hasNoMedicines
+                ? Icons.medication_outlined
+                : Icons.search_off_rounded,
+            iconColor: AppColors.rose,
+            iconBackground: AppColors.blush.withValues(alpha: 0.45),
+            iconSize: 36,
+            title: hasNoMedicines
+                ? 'Your medicine list is empty'
+                : 'No medicines found',
+            message: hasNoMedicines
+                ? 'Add your first medicine to start managing your daily reminders.'
+                : 'Try another search or change your filter.',
+            action: hasNoMedicines
+                ? AppButton.primary(
+                    'Add your first medicine',
+                    icon: Icons.add_rounded,
+                    iconSize: 18,
+                    expand: false,
+                    height: 44,
+                    radius: 13,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 13,
+                    ),
+                    onPressed: _addMedicine,
+                  )
+                : AppButton.secondary(
+                    'Clear filters',
+                    icon: Icons.refresh_rounded,
+                    onPressed: _clearSearch,
+                  ),
           ),
-          onPressed: _addMedicine,
-        )
-            : AppButton.secondary(
-          'Clear search',
-          icon: Icons.refresh_rounded,
-          onPressed: _clearSearch,
         ),
-      ),
-    ),
-  );
+      );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _store,
-    builder: (context, _) {
-      final medicines = _readMedicines();
-      final filtered = _searchMedicines(medicines);
+        listenable: _store,
+        builder: (context, _) {
+          final medicines = _readMedicines();
+          final filtered = _applyFilters(medicines);
 
-      final totalDoses = medicines.fold<int>(
-        0,
+          final totalDoses = medicines.fold<int>(
+            0,
             (sum, medicine) => sum + medicine.times.length,
-      );
+          );
 
-      final takenDoses = medicines.fold<int>(
-        0,
+          final takenDoses = medicines.fold<int>(
+            0,
             (sum, medicine) =>
-        sum +
-            medicine.takenSlots
-                .where(
-                  (i) => i >= 0 && i < medicine.times.length,
-            )
-                .toSet()
-                .length,
-      );
+                sum +
+                medicine.takenSlots
+                    .where((i) => i >= 0 && i < medicine.times.length)
+                    .toSet()
+                    .length,
+          );
 
-      final remainingDoses =
-      (totalDoses - takenDoses).clamp(0, totalDoses);
+          final progress = totalDoses == 0
+              ? 0.0
+              : (takenDoses / totalDoses).clamp(0.0, 1.0).toDouble();
 
-      final progress = totalDoses == 0
-          ? 0.0
-          : (takenDoses / totalDoses).clamp(0.0, 1.0).toDouble();
-
-      return AppPadding.screen(
-        child: ListView(
-          keyboardDismissBehavior:
-          ScrollViewKeyboardDismissBehavior.onDrag,
-          children: [
-            AppPageHeader(
-              title: 'My Medicines',
-              subtitle: 'Your daily medication routine.',
-              actionIcon: Icons.add_rounded,
-              onAction: _addMedicine,
-            ),
-
-            const AppGap.lg(),
-
-            _MedicineProgressCard(
-              progress: progress,
-              takenDoses: takenDoses,
-              totalDoses: totalDoses,
-            ),
-
-            const AppGap.md(),
-
-            Row(
+          return AppPadding.screen(
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
-                Expanded(
-                  child: _MedicineStatCard(
-                    icon: Icons.medication_outlined,
-                    label: 'MEDICINES',
-                    value: '${medicines.length}',
-                    color: AppColors.medicineAccent,
-                  ),
+                AppPageHeader(
+                  title: 'My Medicines',
+                  subtitle: 'Manage your daily medication routine.',
+                  actionIcon: Icons.add_rounded,
+                  onAction: _addMedicine,
                 ),
-                const AppGap.horizontal(10),
-                Expanded(
-                  child: _MedicineStatCard(
-                    icon: Icons.check_circle_outline_rounded,
-                    label: 'TAKEN',
-                    value: '$takenDoses',
-                    color: AppColors.success,
+                const AppGap.xxl(),
+                if (_store.preferences['medicineReminders'] ?? true)
+                  ValueListenableBuilder<AndroidReliabilityStatus>(
+                    valueListenable:
+                        AndroidReliabilityService.instance.statusNotifier,
+                    builder: (_, status, __) {
+                      if (!status.hasIssuesFor(PermissionScope.medicine)) {
+                        return const SizedBox.shrink();
+                      }
+                      return const Padding(
+                        padding: EdgeInsets.only(bottom: 18),
+                        child: PermissionDangerZone(
+                          scope: PermissionScope.medicine,
+                          compact: true,
+                        ),
+                      );
+                    },
                   ),
+                _ProgressHeroCard(
+                  progress: progress,
+                  takenDoses: takenDoses,
+                  totalDoses: totalDoses,
+                  medicineCount: medicines.length,
                 ),
-                const AppGap.horizontal(10),
-                Expanded(
-                  child: _MedicineStatCard(
-                    icon: Icons.schedule_rounded,
-                    label: 'REMAINING',
-                    value: '$remainingDoses',
-                    color: AppColors.warm,
-                  ),
-                ),
-              ],
-            ),
-
-            const AppGap.lg(),
-
-            _buildSearch(),
-
-            const AppGap.md(),
-
-            Row(
-              children: [
-                AppText.title('Your medicines', size: 17),
-                const Spacer(),
-                AppText.label
-                    .color(AppColors.muted)
-                    .bold('${filtered.length} items'),
-              ],
-            ),
-
-            const AppGap.sm(),
-
-            if (filtered.isEmpty)
-              _buildEmptyState(medicines.isEmpty)
-            else
-              ...[
-                for (final medicine in filtered) ...[
-                  MedicineCard(
-                    medicine: medicine,
-                    onEdit: () => _editMedicine(medicine),
-                    onDelete: () => _deleteMedicine(medicine),
-                    onToggleSlot: (slot, isTaken) =>
-                        _handleSlotTap(medicine, slot, isTaken),
-                  ),
-                  const AppGap.sm(),
+                const AppGap.xxl(),
+                _buildSearchAndFilters(),
+                const AppGap.lg(),
+                if (filtered.isEmpty)
+                  _buildEmptyState(medicines.isEmpty)
+                else ...[
+                  for (final medicine in filtered) ...[
+                    MedicineCard(
+                      medicine: medicine,
+                      onEdit: () => _editMedicine(medicine),
+                      onDelete: () => _deleteMedicine(medicine),
+                      onToggleSlot: (slot, isTaken) =>
+                          _handleSlotTap(medicine, slot, isTaken),
+                    ),
+                    const AppGap.md(),
+                  ],
+                  if (medicines.isNotEmpty)
+                    AppButton.outline(
+                      'Add another medicine',
+                      icon: Icons.add_rounded,
+                      onPressed: _addMedicine,
+                    ),
                 ],
-                AppButton.outline(
-                  'Add another medicine',
-                  icon: Icons.add_rounded,
-                  onPressed: _addMedicine,
-                ),
               ],
-          ],
-        ),
+            ),
+          );
+        },
       );
-    },
-  );
 }
 
-class _MedicineProgressCard extends StatelessWidget {
-  const _MedicineProgressCard({
+class _ProgressHeroCard extends StatelessWidget {
+  const _ProgressHeroCard({
     required this.progress,
     required this.takenDoses,
     required this.totalDoses,
+    required this.medicineCount,
   });
 
   final double progress;
   final int takenDoses;
   final int totalDoses;
+  final int medicineCount;
 
   @override
-  Widget build(BuildContext context) {
-    final remaining = (totalDoses - takenDoses).clamp(0, totalDoses);
-
-    return AppCard(
-    padding: const EdgeInsets.all(18),
-    radius: 23,
-    gradient: AppGradients.medicineHero,
-    shadow: [
-      BoxShadow(
-        color: AppColors.primary.withValues(alpha: 0.14),
-        blurRadius: 20,
-        offset: const Offset(0, 7),
-      ),
-    ],
-    child: Row(
-      children: [
-        AppProgress.ring(
-          value: progress,
-          backgroundColor: AppColors.white.withValues(alpha: 0.20),
-          center: AppText.title.white.heavy(
-            '${(progress * 100).round()}%',
-            size: 17,
+  Widget build(BuildContext context) => AppCard(
+        padding: const EdgeInsets.all(20),
+        radius: 23,
+        gradient: AppGradients.medicineHero,
+        shadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.18),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
-        ),
-        const AppGap.horizontal(16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppText.label.white.bold("TODAY'S PROGRESS"),
-              const AppGap.vertical(6),
-              AppText.title.white(
-                '$takenDoses of $totalDoses doses',
-                size: 19,
+        ],
+        child: Row(
+          children: [
+            AppProgress.ring(
+              value: progress,
+              backgroundColor: AppColors.white.withValues(alpha: 0.18),
+              center: AppText.title.white.heavy(
+                '${(progress * 100).round()}%',
+                size: 17,
               ),
-              const AppGap.vertical(4),
-              AppText.bodySmall.color(
-                AppColors.white.withValues(alpha: 0.85),
-              )(
-                totalDoses == 0
-                    ? 'Add medicines to begin tracking.'
-                    : '$remaining doses remaining',
+            ),
+            const AppGap.horizontal(18),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText.title.white('Dose progress', size: 16),
+                  const AppGap.vertical(6),
+                  AppText.bodySmall.color(
+                    AppColors.white.withValues(alpha: 0.85),
+                  )(
+                    '$takenDoses of $totalDoses scheduled doses marked taken',
+                  ),
+                  const AppGap.vertical(9),
+                  AppText.label.champagne.bold(
+                    '$medicineCount medicines added',
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ],
-    ),
-        );}
-}
-
-class _MedicineStatCard extends StatelessWidget {
-  const _MedicineStatCard({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => AppCard.soft(
-    padding: const EdgeInsets.all(12),
-    radius: 18,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: Icon(
-            icon,
-            size: 17,
-            color: color,
-          ),
-        ),
-        const AppGap.vertical(10),
-        AppText.title(value, size: 22),
-        const AppGap.vertical(3),
-        AppText.label.color(AppColors.muted).bold(
-          label,
-          size: 10,
-        ),
-      ],
-    ),
-  );
+      );
 }

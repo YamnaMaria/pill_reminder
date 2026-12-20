@@ -15,8 +15,23 @@ class SettingsScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
               children: [
-                AppPageHeader(
-                    title: 'Settings', subtitle: 'Everything in its place.'),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    const Expanded(
+                      child: AppPageHeader(
+                        title: 'Settings',
+                        subtitle: 'Everything in its place.',
+                      ),
+                    ),
+                  ],
+                ),
                 const AppGap.lg(),
                 _SettingsRow(
                     icon: Icons.notifications_outlined,
