@@ -19,4 +19,27 @@ class WaterService {
         (total, entry) =>
             total + entryMillilitres(entry, glassSizeMl: glassSizeMl),
       );
+
+  double entryGlasses(
+    Map<String, dynamic> entry, {
+    required int glassSizeMl,
+  }) {
+    // Glasses are an independent tracking unit. Millilitre entries must never
+    // be converted using the *current* glass size (that creates decimals and
+    // makes changing glass capacity rewrite historical glass totals).
+    if (entry['unit'] == 'ml') return 0;
+    final glasses = entry['glasses'];
+    if (glasses is num) return glasses.toDouble();
+    return 0;
+  }
+
+  double totalGlasses(
+    Iterable<Map<String, dynamic>> entries, {
+    required int glassSizeMl,
+  }) =>
+      entries.fold<double>(
+        0,
+        (total, entry) =>
+            total + entryGlasses(entry, glassSizeMl: glassSizeMl),
+      );
 }

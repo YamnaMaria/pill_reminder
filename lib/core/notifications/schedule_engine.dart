@@ -2,6 +2,7 @@ import 'package:pill_reminder/core/utils/date_keys.dart';
 
 import 'notification_ids.dart';
 import 'notification_payload.dart';
+import 'package:pill_reminder/features/water/domain/hydration_schedule.dart';
 
 enum ScheduleDeliveryMode {
   exactAllowWhileIdle,
@@ -83,6 +84,8 @@ class ScheduleEngineInput {
     required this.missedSummarySentToday,
     required this.lowStockSentToday,
     this.canScheduleExactAlarms = true,
+    this.mutedWaterSlots = const {},
+    this.waterMutedToday = false,
   });
 
   final DateTime now;
@@ -105,6 +108,8 @@ class ScheduleEngineInput {
   final bool missedSummarySentToday;
   final bool lowStockSentToday;
   final bool canScheduleExactAlarms;
+  final Set<String> mutedWaterSlots;
+  final bool waterMutedToday;
 }
 
 class SchedulePlan {
@@ -144,7 +149,7 @@ class ScheduleEngine {
       specs.addAll(_buildPillSpecs(input, today));
     }
     if (input.waterRemindersEnabled) {
-      specs.addAll(_buildWaterSpecs(input, today));
+      specs.addAll(_buildWaterSpecs(input));
     }
     if (input.healthEngagementEnabled) {
       specs.addAll(_buildEngagementSpecs(input, today));
@@ -290,65 +295,38 @@ class ScheduleEngine {
 
   List<ScheduledNotificationSpec> _buildWaterSpecs(
     ScheduleEngineInput input,
-    DateTime today,
   ) {
     final result = <ScheduledNotificationSpec>[];
-    final wake = _parseHm(input.wakeTime, fallbackHour: 7);
-    final sleep = _parseHm(input.sleepTime, fallbackHour: 22);
-    final interval = input.waterIntervalMinutes.clamp(30, 240);
-
-    for (var dayOffset = 0; dayOffset < waterDaysWindow; dayOffset++) {
-      // Early goal reached: cancel today's remaining slots, keep Days 1-6.
-      if (dayOffset == 0 && input.waterGoalMetToday) continue;
-
-      final day = today.add(Duration(days: dayOffset));
-      final start = DateTime(day.year, day.month, day.day, wake.$1, wake.$2);
-      var end = DateTime(day.year, day.month, day.day, sleep.$1, sleep.$2);
-      if (end.isBefore(start)) {
-        // Sleep time is after midnight (e.g. wake 07:00, sleep 01:00).
-        end = end.add(const Duration(days: 1));
-      } else if (end.isAtSameMomentAs(start)) {
-        end = start.add(const Duration(hours: 15));
-      }
-
-      final dynamicWaterActions = [
-        NotificationActionSpec(
-          id: 'water_add_250',
-          label: '+${input.waterGlassMl} ml',
+    final slots = HydrationSchedule.generate(
+      now: input.now,
+      wakeTime: input.wakeTime,
+      sleepTime: input.sleepTime,
+      intervalMinutes: input.waterIntervalMinutes,
+      mutedSlots: input.mutedWaterSlots,
+      goalMetToday: input.waterGoalMetToday || input.waterMutedToday,
+    );
+    for (final slot in slots) {
+      result.add(ScheduledNotificationSpec(
+        id: slot.id,
+        channelId: NotificationIds.channelWaterReminders,
+        scheduledAt: slot.time,
+        title: 'Hydration check-in',
+        body: 'Time for a glass of water (+${input.waterGlassMl} ml).',
+        payload: NotificationPayload(
+          type: 'water',
+          dayOffset: slot.dayOffset,
+          dayKey: dateKey(slot.time),
+          amountMl: input.waterGlassMl,
         ),
-        const NotificationActionSpec(id: 'water_snooze', label: 'Snooze'),
-      ];
-
-      // First reminder one interval after wake time, up to sleep time.
-      var cursor = start.add(Duration(minutes: interval));
-      var slotIndex = 0;
-      while (!cursor.isAfter(end) && slotIndex < 99) {
-        if (cursor.isAfter(input.now)) {
-          result.add(
-            ScheduledNotificationSpec(
-              id: NotificationIds.waterSlotId(
-                dayOffset: dayOffset,
-                slotIndex: slotIndex,
-              ),
-              channelId: NotificationIds.channelWaterReminders,
-              scheduledAt: cursor,
-              title: 'Hydration check-in',
-              body: 'Time for a glass of water (+${input.waterGlassMl} ml).',
-              payload: NotificationPayload(
-                type: 'water',
-                dayOffset: dayOffset,
-                dayKey: dateKey(day),
-                amountMl: input.waterGlassMl,
-              ),
-              // Always inexactAllowWhileIdle so water never wastes exact-alarm quota.
-              deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
-              actions: dynamicWaterActions,
-            ),
-          );
-        }
-        cursor = cursor.add(Duration(minutes: interval));
-        slotIndex++;
-      }
+        deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
+        actions: [
+          NotificationActionSpec(
+            id: 'water_add_250',
+            label: '+${input.waterGlassMl} ml',
+          ),
+          const NotificationActionSpec(id: 'water_snooze', label: 'Snooze'),
+        ],
+      ));
     }
     return result;
   }
@@ -563,6 +541,8 @@ class ScheduleEngine {
       ..write(input.wakeTime)
       ..write('|')
       ..write(input.sleepTime)
+      ..write(input.mutedWaterSlots.toList()..sort())
+      ..write(input.waterMutedToday)
       ..write('|')
       ..write(input.healthEngagementEnabled)
       ..write('|')

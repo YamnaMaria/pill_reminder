@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:pill_reminder/core/theme/index.dart';
 import 'package:pill_reminder/core/widgets/index.dart';
+import 'package:pill_reminder/features/medicine/domain/models/dose_status.dart';
+import 'package:pill_reminder/features/medicine/domain/models/medicine_entry.dart';
 import 'package:pill_reminder/features/water/domain/water_tracker.dart';
 
 class HomeHeroCard extends StatelessWidget {
@@ -69,7 +71,9 @@ class HomeHeroCard extends StatelessWidget {
                 ),
               ),
               GestureDetector(
-                onTap: tracker.addOneGlass,
+                onTap: tracker.unit == WaterUnit.glasses
+                    ? tracker.addOneGlass
+                    : () => tracker.addMilliliters(tracker.glassSizeMl),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -138,6 +142,7 @@ class HomeMetricCard extends StatelessWidget {
       );
 }
 
+
 class HomeRitualRow extends StatelessWidget {
   const HomeRitualRow({
     super.key,
@@ -145,67 +150,260 @@ class HomeRitualRow extends StatelessWidget {
     required this.period,
     required this.title,
     required this.subtitle,
-    required this.done,
+    required this.typeSpec,
+    required this.status,
     required this.onTap,
+    this.isNextUpcoming = false,
   });
 
   final String time;
   final String period;
   final String title;
   final String subtitle;
-  final bool done;
+  final MedicineTypeSpec typeSpec;
+  final DoseStatus status;
   final VoidCallback onTap;
+  final bool isNextUpcoming;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) {
+    final isDone = status == DoseStatus.taken;
+    final isMissed = status == DoseStatus.missed;
+    final isSkipped = status == DoseStatus.skipped;
+    final isDue = status == DoseStatus.due;
+    final isUpcoming = status == DoseStatus.upcoming;
+
+    final Color accent = isDone
+        ? AppColors.success
+        : isMissed
+        ? AppColors.danger
+        : isSkipped
+        ? AppColors.muted
+        : isDue
+        ? AppColors.primary
+        : AppColors.medicineAccent;
+
+    final String statusText = switch (status) {
+      DoseStatus.taken => 'Completed',
+      DoseStatus.missed => 'Missed',
+      DoseStatus.due => 'Due now',
+      DoseStatus.skipped => 'Skipped',
+      DoseStatus.upcoming =>
+      isNextUpcoming ? 'Next dose' : 'Upcoming',
+    };
+
+    final IconData statusIcon = switch (status) {
+      DoseStatus.taken => Icons.check_circle_rounded,
+      DoseStatus.missed => Icons.error_outline_rounded,
+      DoseStatus.due => Icons.notifications_active_outlined,
+      DoseStatus.skipped => Icons.remove_circle_outline_rounded,
+      DoseStatus.upcoming => Icons.schedule_rounded,
+    };
+
+    final Color statusBg = isDone
+        ? AppColors.sageLight
+        : isMissed
+        ? AppColors.dangerTint
+        : isDue
+        ? AppColors.lilac
+        : AppColors.canvas;
+
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isNextUpcoming
+              ? AppColors.primary.withValues(alpha: 0.28)
+              : AppColors.line,
+        ),
+        boxShadow: isNextUpcoming
+            ? [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.055),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ]
+            : null,
+      ),
+      child: Row(
         children: [
-          SizedBox(
-            width: 47,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppText.subtitle.ink.bold(time, size: 13),
-                AppText.label.muted(period),
-              ],
+          // Medicine icon
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: isDone
+                  ? AppColors.sageLight
+                  : typeSpec.color.withValues(alpha: 0.11),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              typeSpec.icon,
+              color: isDone ? AppColors.success : typeSpec.color,
+              size: 22,
             ),
           ),
-          AppIcon.box(
-            done ? Icons.check_rounded : Icons.spa_rounded,
-            boxSize: 42,
-            size: 22,
-            color: done ? AppColors.sageDark : AppColors.mauve,
-            radius: 14,
-            gradient: LinearGradient(
-              colors: done
-                  ? const [AppColors.sageLight, AppColors.sageTint]
-                  : const [AppColors.lilac, AppColors.blush],
-            ),
-          ),
-          const AppGap.horizontal(11),
+
+          const SizedBox(width: 12),
+
+          // Medicine information
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppText.cardTitle(title, size: 12),
-                AppText.helper.muted(subtitle),
+                AppText.cardTitle(
+                  title,
+                  size: 14,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                AppText.helper.muted(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 8),
+
+                // Status and scheduled time
+                Wrap(
+                  spacing: 9,
+                  runSpacing: 5,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.access_time_rounded,
+                          size: 13,
+                          color: AppColors.muted,
+                        ),
+                        const SizedBox(width: 4),
+                        AppText.helper.muted(
+                          '$time $period',
+                          size: 11,
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusBg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            statusIcon,
+                            size: 12,
+                            color: accent,
+                          ),
+                          const SizedBox(width: 4),
+                          AppText.label.bold(
+                            statusText,
+                            size: 10,
+                            color: accent,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          GestureDetector(
+
+          const SizedBox(width: 10),
+
+          // Action button
+          _DoseActionButton(
+            status: status,
             onTap: onTap,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              decoration: BoxDecoration(
-                color: done ? AppColors.sageLight : AppColors.surface,
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: AppColors.line),
-              ),
-              child: AppText.label.bold(
-                done ? 'Done' : 'Mark',
-                color: done ? AppColors.sageDark : AppColors.mauve,
-              ),
-            ),
           ),
         ],
-      );
+      ),
+    );
+  }
+}
+
+class _DoseActionButton extends StatelessWidget {
+  const _DoseActionButton({
+    required this.status,
+    required this.onTap,
+  });
+
+  final DoseStatus status;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDone = status == DoseStatus.taken;
+
+    final isUpcoming = status == DoseStatus.upcoming;
+
+    final isSkipped = status == DoseStatus.skipped;
+
+    final label = switch (status) {
+      DoseStatus.taken => 'Done',
+      DoseStatus.missed => 'Take',
+      DoseStatus.due => 'Take',
+      DoseStatus.skipped => 'Skipped',
+      DoseStatus.upcoming => 'Take',
+    };
+
+    final icon = switch (status) {
+      DoseStatus.taken => Icons.check_rounded,
+      DoseStatus.missed => Icons.medication_rounded,
+      DoseStatus.due => Icons.medication_rounded,
+      DoseStatus.skipped => Icons.remove_rounded,
+      DoseStatus.upcoming => Icons.medication_rounded,
+    };
+
+    final foreground = isDone
+        ? AppColors.success
+        : isSkipped
+        ? AppColors.muted
+        : AppColors.white;
+
+    final background = isDone
+        ? AppColors.sageLight
+        : isSkipped
+        ? AppColors.canvas
+        : AppColors.primary;
+
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(11),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(11),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 9,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: foreground),
+              const SizedBox(width: 4),
+              AppText.label.bold(
+                label,
+                size: 11,
+                color: foreground,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

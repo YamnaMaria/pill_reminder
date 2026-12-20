@@ -57,6 +57,7 @@ class _MainShellState extends State<MainShell>
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await NotificationService.instance.initialize();
       await _refreshReliability();
       await NotificationService.instance.checkLaunchDetailsAfterFirstFrame();
       await NotificationService.instance.reconcile();

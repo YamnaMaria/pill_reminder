@@ -25,9 +25,6 @@ abstract final class _Health {
   static const cmPerInch = 2.54;
   static const inchesPerFoot = 12.0;
   static const kgPerLb = 0.45359237;
-
-  static const pagePadding = EdgeInsets.fromLTRB(20, 12, 20, 120);
-  static const radius = 24.0;
 }
 
 class _HealthScreenState extends State<HealthScreen> {
@@ -38,7 +35,7 @@ class _HealthScreenState extends State<HealthScreen> {
   final _heightIn = TextEditingController();
   final _weight = TextEditingController();
 
-  _HeightUnit _heightUnit = _HeightUnit.feetInches;
+  _HeightUnit _heightUnit = _HeightUnit.cm;
   _WeightUnit _weightUnit = _WeightUnit.kg;
 
   List<TextEditingController> get _controllers => [
@@ -53,7 +50,15 @@ class _HealthScreenState extends State<HealthScreen> {
     super.initState();
 
     if (_store.hasHeightEntry) {
-      _heightCm.text = _store.heightCm.toStringAsFixed(1);
+      final cm = _store.heightCm;
+      _heightCm.text = cm.toStringAsFixed(1);
+
+      final totalInches = cm / _Health.cmPerInch;
+      final feet = (totalInches / _Health.inchesPerFoot).floor();
+
+      _heightFt.text = feet.toString();
+      _heightIn.text =
+          (totalInches - feet * _Health.inchesPerFoot).toStringAsFixed(1);
     }
 
     if (_store.hasWeightEntry) {
@@ -74,105 +79,94 @@ class _HealthScreenState extends State<HealthScreen> {
     super.dispose();
   }
 
-  void _refresh() => setState(() {});
+  void _refresh() {
+    setState(() {});
+  }
+
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _store,
-    builder: (context, _) {
-      final hasProfile =
-          _store.hasHeightEntry && _store.hasWeightEntry;
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _store,
+      builder: (context, _) {
+        final hasProfile =
+            _store.hasHeightEntry && _store.hasWeightEntry;
 
-      final bmi = hasProfile ? _computeSavedBmi() : null;
+        final bmi = hasProfile ? _computeSavedBmi() : null;
 
-      return Scaffold(
-        backgroundColor: AppColors.canvas,
-        body: SafeArea(
-          child: Stack(
+        return AppPadding.screen(
+          child: ListView(
             children: [
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        AppColors.canvas,
-                        AppColors.blueMist,
-                        AppColors.lilac,
-                      ],
+              const AppGap.vertical(12),
+
+              Row(
+                children: [
+                  if (Navigator.of(context).canPop())
+                    IconButton(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: AppColors.ink,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                    ),
+                  const Expanded(
+                    child: AppPageHeader(
+                      title: 'Your Health',
+                      subtitle: 'Track your BMI and measurements.',
+                      actionIcon: null,
                     ),
                   ),
-                ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 150,
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _WellnessWavePainter(),
-                  ),
-                ),
-              ),
-              ListView(
-                padding: _Health.pagePadding,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (Navigator.of(context).canPop())
-                        IconButton(
-                          onPressed: () => Navigator.of(context).maybePop(),
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                      const Expanded(
-                        child: AppPageHeader(
-                          title: 'Understand your BMI.',
-                          subtitle: 'Track your measurements and wellness.',
-                          actionIcon: null,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const AppGap.xxl(),
-                  _heroCard(bmi),
-                  const AppGap.vertical(25),
-                  const AppSectionHeader('Your measurements'),
-                  const AppGap.vertical(10),
-                  _measurementCard(),
-                  const AppGap.vertical(18),
-                  _healthyRangeCard(bmi),
                 ],
               ),
+
+              const AppGap.vertical(12),
+
+              _heroCard(bmi),
+
+              const AppGap.vertical(20),
+
+              const AppSectionHeader(
+                'Your measurements',
+                subtitle: 'Update your height and current weight.',
+              ),
+
+              const AppGap.vertical(10),
+
+              _measurementCard(),
+
+              const AppGap.vertical(18),
+
+              _healthyRangeCard(bmi),
+
+              const AppGap.xxl(),
             ],
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
+  }
 
-  BmiMetrics _computeSavedBmi() => BmiCalculator.compute(
-    weightKg: _store.weightKg,
-    heightCm: _store.heightCm,
-    age: _store.age,
-    gender: _store.gender,
-    activityLevel: _store.activityLevel,
-  );
+  BmiMetrics _computeSavedBmi() {
+    return BmiCalculator.compute(
+      weightKg: _store.weightKg,
+      heightCm: _store.heightCm,
+      age: _store.age,
+      gender: _store.gender,
+      activityLevel: _store.activityLevel,
+    );
+  }
 
-  // BMI overview hero
+  // BMI overview
 
   Widget _heroCard(BmiMetrics? bmi) {
-    final value = bmi?.bmi ?? 0;
-    final progress = ((value - 15) / 25).clamp(0.0, 1.0).toDouble();
-
     return AppCard.luxe(
       gradient: AppGradients.insightsHero,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(19),
       child: Column(
         children: [
           Row(
@@ -185,32 +179,35 @@ class _HealthScreenState extends State<HealthScreen> {
                 background: AppColors.white24,
               ),
               const AppGap.horizontal(9),
-              AppText.label.white.heavy(
-                'YOUR BMI OVERVIEW',
-                letterSpacing: 1.4,
+              Expanded(
+                child: AppText.label.white.heavy(
+                  'BMI OVERVIEW',
+                  letterSpacing: 1.3,
+                ),
               ),
-              const Spacer(),
-              if (bmi != null) _statusPill(bmi.zoneLabel, bmi.zoneColor),
+              if (bmi != null)
+                _statusPill(bmi.zoneLabel, bmi.zoneColor),
             ],
           ),
-          const AppGap.vertical(23),
+
+          const AppGap.vertical(20),
+
           if (bmi == null)
             _emptyHero()
           else
-            _bmiGauge(bmi, progress),
-          const AppGap.vertical(20),
+            _bmiGauge(bmi),
+
+          const AppGap.vertical(18),
+
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 11,
-            ),
+            padding: const EdgeInsets.all(13),
             decoration: BoxDecoration(
               color: AppColors.white24,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(15),
             ),
             child: Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.insights_rounded,
                   color: AppColors.aquaBright,
                   size: 19,
@@ -219,7 +216,7 @@ class _HealthScreenState extends State<HealthScreen> {
                 Expanded(
                   child: AppText.caption.white(
                     bmi == null
-                        ? 'Add your height and weight to discover your BMI.'
+                        ? 'Add your height and weight to calculate your BMI.'
                         : _suggestion(bmi.bmi),
                   ),
                 ),
@@ -231,249 +228,257 @@ class _HealthScreenState extends State<HealthScreen> {
     );
   }
 
-  Widget _emptyHero() => Column(
-    children: [
-      AppText.display.white.heavy('--'),
-      const AppGap.vertical(5),
-      AppText.bodySmall.white70('Your BMI will appear here'),
-      const AppGap.vertical(18),
-      SizedBox(
-        height: 9,
-        child: ClipRRect(
+  Widget _emptyHero() {
+    return Column(
+      children: [
+        AppText.display.white.heavy('--'),
+        const AppGap.vertical(5),
+        AppText.bodySmall.white70(
+          'Your BMI will appear here',
+        ),
+        const AppGap.vertical(15),
+        ClipRRect(
           borderRadius: BorderRadius.circular(20),
-          child: const ColoredBox(
-            color: AppColors.white24,
+          child: const SizedBox(
+            height: 8,
+            width: double.infinity,
+            child: ColoredBox(
+              color: AppColors.white24,
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
-  Widget _bmiGauge(BmiMetrics bmi, double progress) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: progress),
-      duration: const Duration(milliseconds: 800),
-      curve: Curves.easeOutCubic,
-      builder: (context, animated, _) => SizedBox(
-        width: 174,
-        height: 174,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            SizedBox.expand(
-              child: CircularProgressIndicator(
-                value: animated,
-                strokeWidth: 11,
-                strokeCap: StrokeCap.round,
-                backgroundColor: AppColors.white24,
-                valueColor: const AlwaysStoppedAnimation(
-                  AppColors.aquaBright,
-                ),
+  Widget _bmiGauge(BmiMetrics bmi) {
+    final progress =
+    ((bmi.bmi - 15) / 25).clamp(0.0, 1.0).toDouble();
+
+    return SizedBox(
+      height: 155,
+      width: 155,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox.expand(
+            child: CircularProgressIndicator(
+              value: progress,
+              strokeWidth: 10,
+              strokeCap: StrokeCap.round,
+              backgroundColor: AppColors.white24,
+              valueColor: const AlwaysStoppedAnimation(
+                AppColors.aquaBright,
               ),
             ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppText.caption.white70('YOUR BMI'),
-                AppText.display.white.heavy(
-                  bmi.bmi.toStringAsFixed(1),
-                  size: 39,
-                ),
-                AppText.label.white70('kg/m²'),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppText.caption.white70('YOUR BMI'),
+              AppText.display.white.heavy(
+                bmi.bmi.toStringAsFixed(1),
+                size: 38,
+              ),
               ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _statusPill(String label, Color color) => Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: 11,
-      vertical: 6,
-    ),
-    decoration: BoxDecoration(
-      color: AppColors.white24,
-      borderRadius: BorderRadius.circular(30),
-    ),
-    child: AppText.caption.white.heavy(label),
-  );
-
-  // Gradient outlined section card
-
-  Widget _sectionCard(Widget child) => Container(
-    padding: const EdgeInsets.all(1.2),
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        colors: [
-          AppColors.violet.withValues(alpha: 0.55),
-          AppColors.blueStrong.withValues(alpha: 0.45),
-          AppColors.water.withValues(alpha: 0.35),
-        ],
+  Widget _statusPill(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 11,
+        vertical: 6,
       ),
-      borderRadius: BorderRadius.circular(_Health.radius),
-    ),
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(_Health.radius - 1),
-      child: child,
-    ),
-  );
+      decoration: BoxDecoration(
+        color: AppColors.white24,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: AppText.caption.white.heavy(label),
+    );
+  }
 
   // Measurement editor
 
   Widget _measurementCard() {
     final preview = _previewBmi();
 
-    return _sectionCard(
-      AppCard.luxe(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                AppIcon.box(
-                  Icons.height_rounded,
-                  boxSize: 38,
-                  size: 19,
-                  color: AppColors.violet,
-                  background: AppColors.lilac,
-                ),
-                const AppGap.horizontal(10),
-                AppText.cardTitle('Height'),
-              ],
-            ),
-            const AppGap.vertical(12),
-            _heightFields(),
-            const AppGap.vertical(10),
-            _Segmented<_HeightUnit>(
-              options: const {
-                _HeightUnit.cm: 'Centimeters',
-                _HeightUnit.feetInches: 'Feet + Inches',
-              },
-              selected: _heightUnit,
-              selectedColor: AppColors.violet,
-              trackColor: AppColors.lilac,
-              onChanged: _setHeightUnit,
-            ),
-            const AppGap.vertical(20),
-            AppDivider(height: 1),
-            const AppGap.vertical(17),
-            Row(
-              children: [
-                AppIcon.box(
-                  Icons.monitor_weight_outlined,
-                  boxSize: 38,
-                  size: 19,
-                  color: AppColors.waterDeep,
-                  background: AppColors.ice,
-                ),
-                const AppGap.horizontal(10),
-                AppText.cardTitle('Weight'),
-              ],
-            ),
-            const AppGap.vertical(12),
-            AppTextField.number(
-              controller: _weight,
-              label: 'Current weight',
-              suffixText: _weightUnit == _WeightUnit.kg ? 'kg' : 'lb',
-              decimal: true,
-            ),
-            const AppGap.vertical(10),
-            _Segmented<_WeightUnit>(
-              options: const {
-                _WeightUnit.kg: 'Kilograms',
-                _WeightUnit.lb: 'Pounds',
-              },
-              selected: _weightUnit,
-              selectedColor: AppColors.blueStrong,
-              trackColor: AppColors.blueMist,
-              onChanged: _setWeightUnit,
-            ),
-            const AppGap.vertical(20),
-            if (preview != null) ...[
-              _previewCard(preview),
-              const AppGap.vertical(15),
+    return AppCard.luxe(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              AppIcon.box(
+                Icons.height_rounded,
+                boxSize: 38,
+                size: 19,
+                color: AppColors.violet,
+                background: AppColors.lilac,
+              ),
+              const AppGap.horizontal(10),
+              AppText.cardTitle('Height'),
             ],
-            AppButton.primary(
-              'Save measurements',
-              icon: Icons.check_rounded,
-              onPressed: _save,
-            ),
+          ),
+
+          const AppGap.vertical(12),
+
+          _heightFields(),
+
+          const AppGap.vertical(10),
+
+          _Segmented<_HeightUnit>(
+            options: const {
+              _HeightUnit.cm: 'Centimeters',
+              _HeightUnit.feetInches: 'Feet + Inches',
+            },
+            selected: _heightUnit,
+            selectedColor: AppColors.violet,
+            trackColor: AppColors.lilac,
+            onChanged: _setHeightUnit,
+          ),
+
+          const AppGap.vertical(18),
+
+          const AppDivider(height: 1),
+
+          const AppGap.vertical(16),
+
+          Row(
+            children: [
+              AppIcon.box(
+                Icons.monitor_weight_outlined,
+                boxSize: 38,
+                size: 19,
+                color: AppColors.waterDeep,
+                background: AppColors.ice,
+              ),
+              const AppGap.horizontal(10),
+              AppText.cardTitle('Weight'),
+            ],
+          ),
+
+          const AppGap.vertical(12),
+
+          AppTextField.number(
+            controller: _weight,
+            label: 'Current weight',
+            suffixText:
+            _weightUnit == _WeightUnit.kg ? 'kg' : 'lb',
+            decimal: true,
+          ),
+
+          const AppGap.vertical(10),
+
+          _Segmented<_WeightUnit>(
+            options: const {
+              _WeightUnit.kg: 'Kilograms',
+              _WeightUnit.lb: 'Pounds',
+            },
+            selected: _weightUnit,
+            selectedColor: AppColors.blueStrong,
+            trackColor: AppColors.blueMist,
+            onChanged: _setWeightUnit,
+          ),
+
+          if (preview != null) ...[
+            const AppGap.vertical(16),
+            _previewCard(preview),
           ],
-        ),
+
+          const AppGap.vertical(16),
+
+          AppButton.primary(
+            'Save measurements',
+            icon: Icons.check_rounded,
+            onPressed: _save,
+          ),
+        ],
       ),
     );
   }
 
-  Widget _heightFields() => _heightUnit == _HeightUnit.cm
-      ? AppTextField.number(
-    controller: _heightCm,
-    label: 'Your height',
-    suffixText: 'cm',
-    decimal: true,
-  )
-      : Row(
-    children: [
-      Expanded(
-        child: AppTextField.number(
-          controller: _heightFt,
-          label: 'Feet',
-          hint: '5',
-          suffixText: 'ft',
-          decimal: false,
-        ),
-      ),
-      const AppGap.horizontal(12),
-      Expanded(
-        child: AppTextField.number(
-          controller: _heightIn,
-          label: 'Inches',
-          suffixText: 'in',
-          hint: '5',
-          decimal: true,
-        ),
-      ),
-    ],
-  );
+  Widget _heightFields() {
+    if (_heightUnit == _HeightUnit.cm) {
+      return AppTextField.number(
+        controller: _heightCm,
+        label: 'Your height',
+        suffixText: 'cm',
+        decimal: true,
+      );
+    }
 
-  Widget _previewCard(BmiMetrics bmi) => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: AppColors.ice,
-      borderRadius: BorderRadius.circular(17),
-      border: Border.all(
-        color: AppColors.water.withValues(alpha: 0.5),
-      ),
-    ),
-    child: Row(
+    return Row(
       children: [
-        Icon(
-          Icons.auto_graph_rounded,
-          color: AppColors.waterDeep,
-          size: 20,
-        ),
-        const AppGap.horizontal(9),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppText.caption.muted('LIVE BMI PREVIEW'),
-              AppText.bodySmall.ink.heavy(
-                'Your BMI is ${bmi.bmi.toStringAsFixed(1)}',
-              ),
-            ],
+          child: AppTextField.number(
+            controller: _heightFt,
+            label: 'Feet',
+            hint: '5',
+            suffixText: 'ft',
+            decimal: false,
           ),
         ),
-        AppText.label.color(bmi.zoneColor).heavy(bmi.zoneLabel),
+        const AppGap.horizontal(12),
+        Expanded(
+          child: AppTextField.number(
+            controller: _heightIn,
+            label: 'Inches',
+            suffixText: 'in',
+            hint: '5',
+            decimal: true,
+          ),
+        ),
       ],
-    ),
-  );
+    );
+  }
 
-  // Healthy weight information
+  Widget _previewCard(BmiMetrics bmi) {
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: AppColors.ice,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: AppColors.water.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.auto_graph_rounded,
+            color: AppColors.waterDeep,
+            size: 20,
+          ),
+          const AppGap.horizontal(9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppText.caption.muted('LIVE BMI PREVIEW'),
+                AppText.bodySmall.ink.heavy(
+                  'Your BMI is ${bmi.bmi.toStringAsFixed(1)}',
+                ),
+              ],
+            ),
+          ),
+          AppText.label.color(bmi.zoneColor).heavy(
+            bmi.zoneLabel,
+          ),
+        ],
+      ),
+    );
+  }
 
-  Widget _healthyRangeCard(BmiMetrics? bmi) => _sectionCard(
-    AppCard.luxe(
+  // Healthy weight range
+
+  Widget _healthyRangeCard(BmiMetrics? bmi) {
+    return AppCard.luxe(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -488,18 +493,21 @@ class _HealthScreenState extends State<HealthScreen> {
               ),
               const AppGap.horizontal(10),
               Expanded(
-                child: AppText.cardTitle('Healthy weight range'),
+                child: AppText.cardTitle(
+                  'Healthy weight range',
+                ),
               ),
             ],
           ),
+
           const AppGap.vertical(14),
+
           if (bmi == null)
             AppText.bodySmall.muted(
               'Save your measurements to calculate your healthy weight range.',
             )
           else ...[
             Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
                   child: _rangeValue(
@@ -517,26 +525,36 @@ class _HealthScreenState extends State<HealthScreen> {
                 ),
               ],
             ),
+
             const AppGap.vertical(14),
-            AppDivider(height: 1),
+
+            const AppDivider(height: 1),
+
             const AppGap.vertical(11),
+
             AppText.caption.muted(
               'BMI is a general screening measure, not a complete assessment of health.',
             ),
           ],
         ],
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _rangeValue(String label, String value, Color color) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      AppText.caption.muted(label),
-      const AppGap.vertical(5),
-      AppText.title.color(color).heavy(value),
-    ],
-  );
+  Widget _rangeValue(
+      String label,
+      String value,
+      Color color,
+      ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppText.caption.muted(label),
+        const AppGap.vertical(5),
+        AppText.title.color(color).heavy(value),
+      ],
+    );
+  }
 
   // Unit conversion
 
@@ -545,12 +563,14 @@ class _HealthScreenState extends State<HealthScreen> {
 
     if (cm != null && cm > 0) {
       final totalInches = cm / _Health.cmPerInch;
-      final feet = (totalInches / _Health.inchesPerFoot).floor();
+      final feet =
+      (totalInches / _Health.inchesPerFoot).floor();
 
       _heightCm.text = cm.toStringAsFixed(1);
       _heightFt.text = feet.toString();
       _heightIn.text =
-          (totalInches - feet * _Health.inchesPerFoot).toStringAsFixed(1);
+          (totalInches - feet * _Health.inchesPerFoot)
+              .toStringAsFixed(1);
     }
 
     setState(() => _heightUnit = unit);
@@ -560,7 +580,10 @@ class _HealthScreenState extends State<HealthScreen> {
     final kg = _readWeightKg();
 
     if (kg != null && kg > 0) {
-      final value = unit == _WeightUnit.kg ? kg : kg / _Health.kgPerLb;
+      final value = unit == _WeightUnit.kg
+          ? kg
+          : kg / _Health.kgPerLb;
+
       _weight.text = value.toStringAsFixed(1);
     }
 
@@ -584,15 +607,16 @@ class _HealthScreenState extends State<HealthScreen> {
     );
   }
 
-  bool _isValid(double? heightCm, double? weightKg) =>
-      heightCm != null &&
-          weightKg != null &&
-          heightCm.isFinite &&
-          weightKg.isFinite &&
-          heightCm >= _Health.minHeightCm &&
-          heightCm <= _Health.maxHeightCm &&
-          weightKg >= _Health.minWeightKg &&
-          weightKg <= _Health.maxWeightKg;
+  bool _isValid(double? heightCm, double? weightKg) {
+    return heightCm != null &&
+        weightKg != null &&
+        heightCm.isFinite &&
+        weightKg.isFinite &&
+        heightCm >= _Health.minHeightCm &&
+        heightCm <= _Health.maxHeightCm &&
+        weightKg >= _Health.minWeightKg &&
+        weightKg <= _Health.maxWeightKg;
+  }
 
   double? _readHeightCm() {
     if (_heightUnit == _HeightUnit.cm) {
@@ -602,11 +626,15 @@ class _HealthScreenState extends State<HealthScreen> {
     final feet = double.tryParse(_heightFt.text.trim());
     if (feet == null) return null;
 
-    final inches = double.tryParse(_heightIn.text.trim()) ?? 0;
+    final inches =
+        double.tryParse(_heightIn.text.trim()) ?? 0;
 
-    if (feet < 0 || inches < 0 || inches >= 12) return null;
+    if (feet < 0 || inches < 0 || inches >= 12) {
+      return null;
+    }
 
-    return (feet * _Health.inchesPerFoot + inches) * _Health.cmPerInch;
+    return (feet * _Health.inchesPerFoot + inches) *
+        _Health.cmPerInch;
   }
 
   double? _readWeightKg() {
@@ -618,12 +646,17 @@ class _HealthScreenState extends State<HealthScreen> {
         : value * _Health.kgPerLb;
   }
 
+  // Save measurements
+
   Future<void> _save() async {
     final heightCm = _readHeightCm();
     final weightKg = _readWeightKg();
 
     if (!_isValid(heightCm, weightKg)) {
-      AppToast.error(context, 'Please enter valid measurements.');
+      AppToast.error(
+        context,
+        'Please enter valid measurements.',
+      );
       return;
     }
 
@@ -637,10 +670,17 @@ class _HealthScreenState extends State<HealthScreen> {
       if (!mounted) return;
 
       FocusScope.of(context).unfocus();
-      AppToast.show(context, 'Measurements saved successfully.');
+
+      AppToast.show(
+        context,
+        'Measurements saved successfully.',
+      );
     } catch (_) {
       if (mounted) {
-        AppToast.error(context, 'Could not save your measurements.');
+        AppToast.error(
+          context,
+          'Could not save your measurements.',
+        );
       }
     }
   }
@@ -658,7 +698,7 @@ class _HealthScreenState extends State<HealthScreen> {
   }
 }
 
-// Reusable segmented unit selector
+// Reusable unit selector
 
 class _Segmented<T> extends StatelessWidget {
   const _Segmented({
@@ -676,89 +716,43 @@ class _Segmented<T> extends StatelessWidget {
   final Color trackColor;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(
-      color: trackColor,
-      borderRadius: BorderRadius.circular(30),
-    ),
-    child: Row(
-      children: [
-        for (final option in options.entries)
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onChanged(option.key),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: option.key == selected
-                      ? selectedColor
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(25),
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: trackColor,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(
+        children: [
+          for (final option in options.entries)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(option.key),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: option.key == selected
+                        ? selectedColor
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(25),
+                  ),
+                  child: AppText.label
+                      .color(
+                    option.key == selected
+                        ? AppColors.white
+                        : AppColors.muted,
+                  )
+                      .heavy(option.value),
                 ),
-                child: AppText.label
-                    .color(
-                  option.key == selected
-                      ? AppColors.white
-                      : AppColors.muted,
-                )
-                    .heavy(option.value),
               ),
             ),
-          ),
-      ],
-    ),
-  );
-}
-
-class _WellnessWavePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final first = Path()
-      ..moveTo(0, size.height * 0.45)
-      ..quadraticBezierTo(
-        size.width * 0.35,
-        size.height * 0.05,
-        size.width * 0.65,
-        size.height * 0.45,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.85,
-        size.height * 0.75,
-        size.width,
-        size.height * 0.30,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-
-    final second = Path()
-      ..moveTo(0, size.height * 0.70)
-      ..quadraticBezierTo(
-        size.width * 0.45,
-        size.height * 0.30,
-        size.width,
-        size.height * 0.65,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-
-    canvas.drawPath(
-      first,
-      Paint()..color = AppColors.lilac.withValues(alpha: 0.45),
-    );
-
-    canvas.drawPath(
-      second,
-      Paint()..color = AppColors.ice.withValues(alpha: 0.75),
+        ],
+      ),
     );
   }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

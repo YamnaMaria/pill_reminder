@@ -14,14 +14,15 @@ import 'android_reliability_service.dart';
 import 'notification_ids.dart';
 import 'notification_payload.dart';
 import 'schedule_engine.dart';
+import 'package:pill_reminder/features/water/domain/hydration_scheduler.dart';
 
 /// Top-level background entry point invoked by Android when a user taps a
 /// notification action button while the app is terminated.
 @pragma('vm:entry-point')
 Future<void> notificationTapBackground(NotificationResponse response) async {
   WidgetsFlutterBinding.ensureInitialized();
-  await NotificationService.instance.ensureTimeZoneInitialized();
   await AppStore.instance.initialize();
+  await NotificationService.instance.initialize(isBackgroundIsolate: true);
   await NotificationService.instance.handleActionResponse(
     response,
     isBackgroundIsolate: true,
@@ -41,7 +42,7 @@ class NotificationRouteIntent {
   final int? slotIndex;
 }
 
-class NotificationService {
+class NotificationService with WidgetsBindingObserver {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
@@ -53,10 +54,13 @@ class NotificationService {
       ValueNotifier<NotificationRouteIntent?>(null);
 
   bool _initialized = false;
+  Future<void>? _initFuture;
   bool _tzInitialized = false;
   String _timezoneName = 'UTC';
   String? _lastReconcileHash;
   bool _reconciling = false;
+  bool _reconcileAgain = false;
+  bool _reconcileAgainForce = false;
 
   /// Optional foreground context hint so duplicate loud alerts can be suppressed
   /// when the user is already viewing the exact screen.
@@ -75,25 +79,48 @@ class NotificationService {
     _tzInitialized = true;
   }
 
-  Future<void> initialize() async {
-    if (_initialized) return;
-    await ensureTimeZoneInitialized();
-
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const initSettings = InitializationSettings(android: androidInit);
-
-    await _plugin.initialize(
-      initSettings,
-      onDidReceiveNotificationResponse: _onForegroundOrBackgroundTap,
-      onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
+  Future<void> initialize({bool isBackgroundIsolate = false}) {
+    if (_initialized) return Future<void>.value();
+    return _initFuture ??= _initializeInternal(
+      isBackgroundIsolate: isBackgroundIsolate,
     );
+  }
 
-    if (Platform.isAndroid) {
-      await _createAndroidChannels();
+  Future<void> _initializeInternal({required bool isBackgroundIsolate}) async {
+    try {
+      await ensureTimeZoneInitialized();
+
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const initSettings = InitializationSettings(android: androidInit);
+
+      await _plugin.initialize(
+        initSettings,
+        onDidReceiveNotificationResponse: _onForegroundOrBackgroundTap,
+        onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
+      );
+
+      if (Platform.isAndroid) {
+        await _createAndroidChannels();
+      }
+
+      HydrationScheduler.instance.configure(() => reconcile(force: true));
+      AppStore.instance.onScheduleDirty =
+          () => HydrationScheduler.instance.rebuild();
+      if (!isBackgroundIsolate) {
+        WidgetsBinding.instance.addObserver(this);
+      }
+      _initialized = true;
+      // Start scheduling immediately after initialization. Do not await this
+      // here: the first frame remains responsive while pill and water plans
+      // are reconciled together in the background.
+      if (!isBackgroundIsolate) {
+        unawaited(reconcile(force: true));
+      }
+    } finally {
+      if (!_initialized) {
+        _initFuture = null;
+      }
     }
-
-    AppStore.instance.onScheduleDirty = () => reconcile();
-    _initialized = true;
   }
 
   Future<void> _createAndroidChannels() async {
@@ -236,9 +263,17 @@ class NotificationService {
         }
       case 'water_add_250':
         final amount = payload.amountMl ?? store.glassMl;
-        await store.addWater(amount, false);
-        if (store.waterMl >= store.targetMl) {
-          await cancelTodayWaterSlots();
+        if (store.waterUnit == 'glasses') {
+          final glasses = store.glassMl > 0 ? amount / store.glassMl : 1.0;
+          await store.addGlasses(glasses, triggerReconcile: false);
+          if (store.waterProgress >= 1.0) {
+            await cancelTodayWaterSlots();
+          }
+        } else {
+          await store.addWater(amount, false);
+          if (store.waterMl >= store.targetMl) {
+            await cancelTodayWaterSlots();
+          }
         }
       case 'water_snooze':
         await _scheduleWaterSnooze(
@@ -279,7 +314,9 @@ class NotificationService {
   Future<void> cancelTodayWaterSlots() async {
     final pending = await _plugin.pendingNotificationRequests();
     for (final req in pending) {
-      if (NotificationIds.isTodayWaterId(req.id)) {
+      if (NotificationIds.isTodayWaterId(req.id) ||
+          (req.id >= NotificationIds.waterSnoozeMin &&
+              req.id <= NotificationIds.waterSnoozeMax)) {
         await _plugin.cancel(req.id);
       }
     }
@@ -314,9 +351,22 @@ class NotificationService {
     required int amountMl,
     required int minutes,
   }) async {
-    final snoozeId = NotificationIds.waterSnoozeId(
-      DateTime.now().minute * 60 + DateTime.now().second,
-    );
+    final pending = await _plugin.pendingNotificationRequests();
+    final occupied = pending
+        .where((request) =>
+            request.id >= NotificationIds.waterSnoozeMin &&
+            request.id <= NotificationIds.waterSnoozeMax)
+        .map((request) => request.id)
+        .toSet();
+    int? availableSlot;
+    for (var slot = 0; slot < 100; slot++) {
+      if (!occupied.contains(NotificationIds.waterSnoozeMin + slot)) {
+        availableSlot = slot;
+        break;
+      }
+    }
+    if (availableSlot == null) return;
+    final snoozeId = NotificationIds.waterSnoozeId(availableSlot);
     final scheduledAt = DateTime.now().add(Duration(minutes: minutes));
     final spec = ScheduledNotificationSpec(
       id: snoozeId,
@@ -333,8 +383,35 @@ class NotificationService {
 
   /// Reconciles the 7-day water & 14-day pill rolling windows plus engagement
   /// caps. Safe to call on startup, resume, DB edits, and background actions.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _initialized) {
+      unawaited(_reconcileAfterResume());
+    }
+  }
+
+  Future<void> _reconcileAfterResume() async {
+    try {
+      final previouslyScheduledDate = AppStore.instance.lastScheduledDate;
+      await AppStore.instance.reloadFromStorage();
+      _tzInitialized = false;
+      await ensureTimeZoneInitialized();
+      if (previouslyScheduledDate != dateKey(DateTime.now())) {
+        _lastReconcileHash = null;
+      }
+      await reconcile(force: true);
+    } catch (error) {
+      debugPrint('Hydration lifecycle reconciliation failed: $error');
+    }
+  }
+
   Future<void> reconcile({bool force = false}) async {
-    if (!_initialized || _reconciling) return;
+    if (!_initialized) return;
+    if (_reconciling) {
+      _reconcileAgain = true;
+      _reconcileAgainForce = _reconcileAgainForce || force;
+      return;
+    }
     _reconciling = true;
     try {
       await ensureTimeZoneInitialized();
@@ -396,8 +473,7 @@ class NotificationService {
         healthEngagementEnabled:
             store.preferences['healthEngagementReminders'] ?? true,
         bmiWeeklyCheckInEnabled: store.preferences['bmiWeeklyCheckIn'] ?? true,
-        waterGoalMetToday:
-            store.targetMl > 0 && store.waterMl >= store.targetMl,
+        waterGoalMetToday: store.waterProgress >= 1.0,
         waterTargetMl: store.targetMl,
         waterGlassMl: store.glassMl,
         waterIntervalMinutes: store.waterReminderIntervalMinutes,
@@ -410,6 +486,8 @@ class NotificationService {
         missedSummarySentToday: store.lastMissedSummaryDate == todayKey,
         lowStockSentToday: store.lastLowStockAlertDate == todayKey,
         canScheduleExactAlarms: status.canScheduleExactAlarms,
+        mutedWaterSlots: store.mutedWaterSlots,
+        waterMutedToday: store.muteWaterTodayDate == todayKey,
       );
 
       final plan = _engine.buildPlan(input);
@@ -422,11 +500,17 @@ class NotificationService {
       for (final req in pending) {
         // Never cancel active snoozes unless explicitly replaced; cancel all
         // stale managed water/pill/engagement IDs not in the new plan.
-        final isSnooze = (req.id >= NotificationIds.waterSnoozeMin &&
-                req.id <= NotificationIds.waterSnoozeMax) ||
-            (req.id >= NotificationIds.pillFollowupMin && req.id % 3 == 2);
+        final isWaterSnooze = req.id >= NotificationIds.waterSnoozeMin &&
+            req.id <= NotificationIds.waterSnoozeMax;
+        final isPillSnooze =
+            req.id >= NotificationIds.pillFollowupMin && req.id % 3 == 2;
+        final cancelWaterSnooze = isWaterSnooze &&
+            (store.targetMl > 0 && store.waterMl >= store.targetMl ||
+                store.muteWaterTodayDate == todayKey);
+        final preserveSnooze = (isWaterSnooze && !cancelWaterSnooze) ||
+            isPillSnooze;
         if (NotificationIds.isManagedId(req.id) &&
-            !isSnooze &&
+            !preserveSnooze &&
             !desiredIds.contains(req.id)) {
           await _plugin.cancel(req.id);
         }
@@ -440,10 +524,17 @@ class NotificationService {
       }
 
       _lastReconcileHash = plan.reconcileHash;
+      await store.markWaterScheduleReconciled();
     } catch (e) {
       debugPrint('NotificationService.reconcile error: $e');
     } finally {
       _reconciling = false;
+      if (_reconcileAgain) {
+        final rerunForce = _reconcileAgainForce;
+        _reconcileAgain = false;
+        _reconcileAgainForce = false;
+        unawaited(reconcile(force: rerunForce));
+      }
     }
   }
 

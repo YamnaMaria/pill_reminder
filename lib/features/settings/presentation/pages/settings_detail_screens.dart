@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pill_reminder/core/routing/app_routes.dart';
 import 'package:pill_reminder/core/notifications/index.dart';
 import 'package:pill_reminder/core/state/app_store.dart';
 import 'package:pill_reminder/core/theme/index.dart';
 import 'package:pill_reminder/core/widgets/index.dart';
 import 'package:pill_reminder/features/water/domain/water_tracker.dart';
+import 'package:pill_reminder/features/water/domain/hydration_schedule.dart';
 import 'package:pill_reminder/features/water/presentation/widgets/water_settings_dialog.dart';
 
 class _SettingsPage extends StatelessWidget {
@@ -313,24 +316,17 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen>
 
   TimeOfDay _parseHm(String raw, {required int fallbackHour}) {
     final parts = raw.split(':');
-    final h = (int.tryParse(parts.first) ?? fallbackHour).clamp(0, 23);
-    final m = (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0).clamp(0, 59);
+    final h = (int.tryParse(parts.first) ?? fallbackHour).clamp(0, 23).toInt();
+    final m = (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0).clamp(0, 59).toInt();
     return TimeOfDay(hour: h, minute: m);
   }
 
-  int _estimatedReminders(AppStore s) {
-    final wake = _parseHm(s.wakeTime, fallbackHour: 7);
-    final sleep = _parseHm(s.sleepTime, fallbackHour: 22);
-    final startMin = wake.hour * 60 + wake.minute;
-    var endMin = sleep.hour * 60 + sleep.minute;
-    if (endMin < startMin) {
-      endMin += 24 * 60;
-    } else if (endMin == startMin) {
-      endMin += 15 * 60;
-    }
-    final interval = s.waterReminderIntervalMinutes.clamp(30, 240);
-    return ((endMin - startMin) ~/ interval).clamp(0, 99);
-  }
+  int _estimatedReminders(AppStore s) => HydrationSchedule.todaySlots(
+        now: DateTime.now(),
+        wakeTime: s.wakeTime,
+        sleepTime: s.sleepTime,
+        intervalMinutes: s.waterReminderIntervalMinutes,
+      ).length;
 
   Future<bool> _ensureWaterPermissionIfActive(BuildContext context) async {
     if (!(AppStore.instance.preferences['waterReminders'] ?? true)) {
@@ -350,6 +346,38 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen>
     );
   }
 
+  Future<void> _saveScheduleChange(
+    BuildContext context, {
+    int? interval,
+    String? wake,
+    String? sleep,
+  }) async {
+    final store = AppStore.instance;
+    final nextWake = wake ?? store.wakeTime;
+    final nextSleep = sleep ?? store.sleepTime;
+    final nextInterval = interval ?? store.waterReminderIntervalMinutes;
+    final start = _parseHm(nextWake, fallbackHour: 7);
+    final end = _parseHm(nextSleep, fallbackHour: 22);
+    final minutes = (end.hour * 60 + end.minute) -
+        (start.hour * 60 + start.minute);
+    if (minutes < 120) {
+      AppToast.error(context,
+          'Sleep time must be later than wake-up time with at least a 2-hour window.');
+      return;
+    }
+    try {
+      await store.updateReminderSettings(
+        waterIntervalMinutes: nextInterval,
+        wake: wake,
+        sleep: sleep,
+      );
+    } catch (_) {
+      if (context.mounted) {
+        AppToast.error(context, 'Could not update the hydration schedule.');
+      }
+    }
+  }
+
   Future<void> _time(BuildContext context, bool wake) async {
     final s = AppStore.instance;
     final raw = wake ? s.wakeTime : s.sleepTime;
@@ -360,7 +388,8 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen>
 
     final formatted =
         '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-    await s.updateReminderSettings(
+    await _saveScheduleChange(
+      context,
       wake: wake ? formatted : null,
       sleep: wake ? null : formatted,
     );
@@ -375,7 +404,7 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen>
             final s = AppStore.instance;
             final wakeTod = _parseHm(s.wakeTime, fallbackHour: 7);
             final sleepTod = _parseHm(s.sleepTime, fallbackHour: 22);
-            final intervalValue = const [30, 45, 60, 90, 120]
+            final intervalValue = const [15, 30, 45, 60, 90, 120, 180, 240]
                     .contains(s.waterReminderIntervalMinutes)
                 ? s.waterReminderIntervalMinutes
                 : 60;
@@ -412,7 +441,7 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen>
                       title: 'Reminder interval',
                       trailing: DropdownButton<int>(
                           value: intervalValue,
-                          items: const [30, 45, 60, 90, 120]
+                          items: const [15, 30, 45, 60, 90, 120, 180, 240]
                               .map((v) => DropdownMenuItem(
                                   value: v, child: Text('$v min')))
                               .toList(),
@@ -420,8 +449,7 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen>
                             if (v == null) return;
                             if (!await _ensureWaterPermissionIfActive(context))
                               return;
-                            await s.updateReminderSettings(
-                                waterIntervalMinutes: v);
+                            await _saveScheduleChange(context, interval: v);
                           }),
                       padding: const EdgeInsets.symmetric(vertical: 14)),
                   AppTile(
@@ -437,23 +465,39 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen>
                       showChevronWhenNoTrailing: true,
                       padding: const EdgeInsets.symmetric(vertical: 14)),
                   const AppGap.lg(),
-                  AppCard.tinted(
-                    color: AppColors.ice,
-                    padding: const EdgeInsets.all(14),
-                    radius: 16,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AppText.label.water.bold('HYDRATION PLAN SUMMARY'),
-                        const AppGap.xs(),
-                        AppText.bodySmall.ink(
-                          'Goal: ${s.targetMl} ml ($glassesCount × ${s.glassMl} ml)',
+                  Material(
+                    color: AppColors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => context.push(AppRoutes.waterSchedule),
+                      child: AppCard.tinted(
+                        color: AppColors.ice,
+                        padding: const EdgeInsets.all(14),
+                        radius: 16,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  AppText.label.water.bold('HYDRATION PLAN SUMMARY'),
+                                  const AppGap.xs(),
+                                  AppText.bodySmall.ink(
+                                    'Goal: ${s.targetMl} ml ($glassesCount × ${s.glassMl} ml)',
+                                  ),
+                                  const AppGap.xs(),
+                                  AppText.caption(
+                                    'Active window: ${wakeTod.format(context)} – ${sleepTod.format(context)} · $remindersCount reminders/day (every $intervalValue min)',
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded,
+                                color: AppColors.muted, size: 20),
+                          ],
                         ),
-                        const AppGap.xs(),
-                        AppText.caption(
-                          'Active window: ${wakeTod.format(context)} – ${sleepTod.format(context)} · $remindersCount reminders/day (every $intervalValue min)',
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ]);

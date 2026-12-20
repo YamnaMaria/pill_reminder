@@ -6,6 +6,7 @@ import 'package:pill_reminder/core/theme/index.dart';
 import 'package:pill_reminder/core/widgets/index.dart';
 
 import '../../domain/water_tracker.dart';
+import '../../domain/hydration_schedule.dart';
 
 class WaterSettingsDialog extends StatefulWidget {
   const WaterSettingsDialog({super.key, required this.tracker});
@@ -29,7 +30,7 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog>
   late int _intervalMinutes;
   bool _isSaving = false;
 
-  static const _intervalOptions = [30, 45, 60, 90, 120];
+  static const _intervalOptions = [15, 30, 45, 60, 90, 120, 180, 240];
 
   @override
   void initState() {
@@ -72,8 +73,8 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog>
 
   TimeOfDay _parseTime(String raw, {required int fallbackHour}) {
     final parts = raw.split(':');
-    final h = (int.tryParse(parts.first) ?? fallbackHour).clamp(0, 23);
-    final m = (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0).clamp(0, 59);
+    final h = (int.tryParse(parts.first) ?? fallbackHour).clamp(0, 23).toInt();
+    final m = (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0).clamp(0, 59).toInt();
     return TimeOfDay(hour: h, minute: m);
   }
 
@@ -89,16 +90,16 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog>
         final gSize = _read(_glassController);
         final gCount = _read(_glassesGoalController);
         final alignedMl = (gSize > 0 && gCount > 0)
-            ? (gSize * gCount).clamp(250, 10000)
-            : _goalMl.clamp(250, 10000);
+            ? (gSize * gCount).clamp(250, 10000).toInt()
+            : _goalMl.clamp(250, 10000).toInt();
         _goalMl = alignedMl;
         _mlGoalController.text = '$alignedMl';
       } else {
         final currentMl = _read(_mlGoalController);
         final safeGlass = _glassSize > 0 ? _glassSize : 250;
         final alignedGlasses = currentMl > 0
-            ? (currentMl / safeGlass).round().clamp(1, 30)
-            : _goalGlasses.clamp(1, 30);
+            ? (currentMl / safeGlass).round().clamp(1, 30).toInt()
+            : _goalGlasses.clamp(1, 30).toInt();
         _goalGlasses = alignedGlasses;
         _glassesGoalController.text = '$alignedGlasses';
       }
@@ -133,65 +134,79 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog>
     });
   }
 
-  int _estimatedRemindersPerDay() {
-    final startMin = _wakeTime.hour * 60 + _wakeTime.minute;
-    var endMin = _sleepTime.hour * 60 + _sleepTime.minute;
-    if (endMin < startMin) {
-      endMin += 24 * 60;
-    } else if (endMin == startMin) {
-      endMin += 15 * 60;
-    }
-    final activeMinutes = endMin - startMin;
-    return (activeMinutes ~/ _intervalMinutes).clamp(0, 99);
-  }
+  int _estimatedRemindersPerDay() => HydrationSchedule.todaySlots(
+        now: DateTime.now(),
+        wakeTime: _formatHm(_wakeTime),
+        sleepTime: _formatHm(_sleepTime),
+        intervalMinutes: _intervalMinutes,
+      ).length;
 
   Future<void> _save() async {
     if (_isSaving) return;
     final glassSize = _read(_glassController);
     final goalGlasses = _read(_glassesGoalController);
     final goalMl = _read(_mlGoalController);
-    final isValid = _selectedUnit == WaterUnit.glasses
-        ? glassSize >= 50 &&
-            glassSize <= 2000 &&
-            goalGlasses >= 1 &&
-            goalGlasses <= 30
-        : goalMl >= 250 && goalMl <= 10000;
-
-    if (!isValid) {
-      AppToast.error(context, 'Enter a valid glass size and daily goal.');
-      return;
-    }
-
-    if (AppStore.instance.preferences['waterReminders'] ?? true) {
-      final allowed = await PermissionGate.ensureWaterReminderAccess(
+    final start = _wakeTime.hour * 60 + _wakeTime.minute;
+    final end = _sleepTime.hour * 60 + _sleepTime.minute;
+    final targetMl = _selectedUnit == WaterUnit.glasses
+        ? glassSize * goalGlasses
+        : goalMl;
+    final valid = glassSize >= 50 &&
+        glassSize <= 1000 &&
+        goalGlasses >= 1 &&
+        goalGlasses <= 30 &&
+        (_selectedUnit == WaterUnit.glasses ||
+            (goalMl >= 250 && goalMl <= 10000)) &&
+        targetMl >= 250 &&
+        targetMl <= 10000 &&
+        _intervalMinutes >= 15 &&
+        _intervalMinutes <= 240 &&
+        end > start &&
+        end - start >= 120;
+    if (!valid) {
+      AppToast.error(
         context,
-        reason: 'Allow notifications to keep your hydration reminders active.',
+        end <= start
+            ? 'Sleep time must be later than wake-up time. Overnight schedules are not supported.'
+            : end - start < 120
+                ? 'Your active reminder window must be at least 2 hours.'
+                : 'Check glass capacity (50–1000 ml) and daily goal (250–10,000 ml).',
       );
-      if (!allowed) return;
+      return;
     }
 
     setState(() => _isSaving = true);
     try {
-      await widget.tracker.configureSettings(
-        unit: _selectedUnit,
-        glassSizeMl: _selectedUnit == WaterUnit.glasses ? glassSize : null,
-        goalGlasses: _selectedUnit == WaterUnit.glasses ? goalGlasses : null,
-        goalMl: _selectedUnit == WaterUnit.milliliters ? goalMl : null,
-        notify: true,
-      );
-      await AppStore.instance.updateReminderSettings(
-        waterIntervalMinutes: _intervalMinutes,
+      if (AppStore.instance.preferences['waterReminders'] ?? true) {
+        final allowed = await PermissionGate.ensureWaterReminderAccess(
+          context,
+          reason: 'Allow notifications to keep your hydration reminders active.',
+        );
+        if (!allowed) return;
+      }
+      await AppStore.instance.updateHydrationSettings(
+        glass: glassSize,
+        glassesGoal: goalGlasses,
+        mlGoal: goalMl,
+        unit: _selectedUnit.name,
+        interval: _intervalMinutes,
         wake: _formatHm(_wakeTime),
         sleep: _formatHm(_sleepTime),
       );
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _isSaving = false);
-      AppToast.error(
-        context,
-        'Could not save water settings. Please try again.',
-      );
+    } catch (error) {
+      if (mounted) {
+        AppToast.error(
+          context,
+          error is ArgumentError
+              ? error.message.toString()
+              : 'Could not save hydration settings. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted && Navigator.of(context).canPop()) {
+        setState(() => _isSaving = false);
+      }
     }
   }
 

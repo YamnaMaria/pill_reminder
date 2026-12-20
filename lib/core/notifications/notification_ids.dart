@@ -30,9 +30,9 @@ abstract final class NotificationIds {
 
   // Water IDs
   static const int waterMin = 100000;
-  static const int waterMax = 189999;
-  static const int waterSnoozeMin = 195000;
-  static const int waterSnoozeMax = 199999;
+  static const int waterMax = 199999;
+  static const int waterSnoozeMin = 190000;
+  static const int waterSnoozeMax = 190099;
 
   // Pill IDs
   static const int pillMin = 200000;
@@ -41,22 +41,27 @@ abstract final class NotificationIds {
   static const int pillFollowupMax = 2000000000;
 
   static int waterSlotId({required int dayOffset, required int slotIndex}) {
-    final safeDay = dayOffset.clamp(0, 6);
-    final safeSlot = slotIndex.clamp(0, 99);
-    return waterMin + (safeDay * 100) + safeSlot;
+    if (dayOffset < 0 || dayOffset > 6 || slotIndex < 0 || slotIndex > 99) {
+      throw RangeError('Invalid hydration notification slot.');
+    }
+    return waterMin + (dayOffset * 100) + slotIndex;
   }
 
-  static int waterSnoozeId(int index) =>
-      waterSnoozeMin + (index.clamp(0, 4999));
+  static int waterSnoozeId(int index) {
+    if (index < 0 || index > 99) {
+      throw RangeError.range(index, 0, 99, 'index');
+    }
+    return waterSnoozeMin + index;
+  }
 
   static int pillPrimaryId({
     required int blockId,
     required int dayOffset,
     required int slotIndex,
   }) {
-    final safeBlock = blockId.clamp(1, 699);
-    final safeDay = dayOffset.clamp(0, 13);
-    final safeSlot = slotIndex.clamp(0, 19);
+    final safeBlock = blockId.clamp(1, 699).toInt();
+    final safeDay = dayOffset.clamp(0, 13).toInt();
+    final safeSlot = slotIndex.clamp(0, 19).toInt();
     return pillMin + (safeBlock * 1000) + (safeDay * 20) + safeSlot;
   }
 
@@ -67,10 +72,10 @@ abstract final class NotificationIds {
     required int slotIndex,
     required int kind,
   }) {
-    final safeBlock = blockId.clamp(1, 699);
-    final safeDay = dayOffset.clamp(0, 13);
-    final safeSlot = slotIndex.clamp(0, 19);
-    final safeKind = kind.clamp(0, 2);
+    final safeBlock = blockId.clamp(1, 699).toInt();
+    final safeDay = dayOffset.clamp(0, 13).toInt();
+    final safeSlot = slotIndex.clamp(0, 19).toInt();
+    final safeKind = kind.clamp(0, 2).toInt();
     return pillFollowupMin +
         (safeBlock * 1000) +
         (safeDay * 60) +

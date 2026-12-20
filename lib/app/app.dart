@@ -8,6 +8,7 @@ import 'package:pill_reminder/features/medicine/index.dart';
 import 'package:pill_reminder/features/settings/index.dart';
 import 'package:pill_reminder/features/health/index.dart';
 import 'package:pill_reminder/features/shell/index.dart';
+import 'package:pill_reminder/features/water/index.dart';
 import 'package:pill_reminder/features/splash/index.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -32,6 +33,10 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
         path: AppRoutes.notificationSettings,
         builder: (_, __) => const NotificationSettingsScreen()),
+    GoRoute(
+      path: AppRoutes.waterSchedule,
+      builder: (_, __) => const WaterScheduleScreen(),
+    ),
     GoRoute(
         path: AppRoutes.waterSettings,
         builder: (_, __) => const WaterSettingsScreen()),
