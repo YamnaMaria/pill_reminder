@@ -6,7 +6,7 @@ import 'package:pill_reminder/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import 'package:pill_reminder/core/l10n/app_strings.dart';
-import 'package:pill_reminder/widgets/flowing_background.dart';
+import 'package:pill_reminder/core/widgets/flowing_background.dart';
 import 'package:pill_reminder/features/home/index.dart';
 import 'package:pill_reminder/features/water/index.dart';
 import 'package:pill_reminder/features/medicine/index.dart';

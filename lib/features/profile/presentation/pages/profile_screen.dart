@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:pill_reminder/core/routing/app_routes.dart';
 import 'package:pill_reminder/core/theme/index.dart';
-import 'package:pill_reminder/widgets/luxe_card.dart';
+import 'package:pill_reminder/core/widgets/luxe_card.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});

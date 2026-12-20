@@ -7,9 +7,9 @@ import 'package:pill_reminder/core/theme/app_colors.dart';
 
 import 'package:pill_reminder/core/water_tracker.dart';
 import 'package:pill_reminder/core/state/app_store.dart';
-import 'package:pill_reminder/widgets/luxe_card.dart';
-import 'package:pill_reminder/widgets/animated_orb.dart';
-import 'package:pill_reminder/widgets/section_title.dart';
+import 'package:pill_reminder/core/widgets/luxe_card.dart';
+import 'package:pill_reminder/core/widgets/animated_orb.dart';
+import 'package:pill_reminder/core/widgets/section_title.dart';
 
 class WaterScreen extends StatefulWidget {
   const WaterScreen({super.key});

@@ -5,8 +5,8 @@ import 'package:pill_reminder/core/theme/app_colors.dart';
 import 'package:pill_reminder/core/theme/index.dart';
 import 'package:pill_reminder/core/utils/date_keys.dart';
 import 'package:pill_reminder/core/state/app_store.dart';
-import 'package:pill_reminder/widgets/luxe_card.dart';
-import 'package:pill_reminder/widgets/section_title.dart';
+import 'package:pill_reminder/core/widgets/luxe_card.dart';
+import 'package:pill_reminder/core/widgets/section_title.dart';
 
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key});

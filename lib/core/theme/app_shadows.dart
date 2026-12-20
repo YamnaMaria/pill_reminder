@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pill_reminder/core/theme/app_colors.dart';
-import 'app_colors.dart';
+
 
 abstract final class AppShadows {
   static const card = [

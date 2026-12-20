@@ -13,6 +13,10 @@ class AppButton extends StatelessWidget {
     this.foregroundColor = AppColors.white,
   });
 
+  factory AppButton.primary({Key? key, required String label, required VoidCallback? onPressed, IconData? icon, bool isLoading = false}) => AppButton(key: key, label: label, onPressed: onPressed, icon: icon, isLoading: isLoading);
+  factory AppButton.secondary({Key? key, required String label, required VoidCallback? onPressed, IconData? icon, bool isLoading = false}) => AppButton(key: key, label: label, onPressed: onPressed, icon: icon, isLoading: isLoading, backgroundColor: AppColors.surface, foregroundColor: AppColors.primary);
+  factory AppButton.icon({Key? key, required String label, required VoidCallback? onPressed, required IconData icon, bool isLoading = false}) => AppButton(key: key, label: label, onPressed: onPressed, icon: icon, isLoading: isLoading, expand: false);
+
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;

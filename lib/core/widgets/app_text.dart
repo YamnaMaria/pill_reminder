@@ -23,6 +23,7 @@ class AppText extends StatelessWidget {
   final int? maxLines;
   final TextOverflow? overflow;
 
+  factory AppText.h1(String value, {Key? key, Color? color}) => AppText(value, key: key, style: AppTypography.headline, color: color);
   factory AppText.title(String value, {Key? key, Color? color}) => AppText(value, key: key, style: AppTypography.title, color: color);
   factory AppText.heading(String value, {Key? key, Color? color}) => AppText(value, key: key, style: AppTypography.headline, color: color);
   factory AppText.body(String value, {Key? key, Color? color}) => AppText(value, key: key, style: AppTypography.body, color: color);

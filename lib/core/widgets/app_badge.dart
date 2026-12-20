@@ -3,6 +3,11 @@ import '../../core/theme/index.dart';
 
 class AppBadge extends StatelessWidget {
   const AppBadge({required this.label, super.key, this.color = AppColors.primary, this.backgroundColor});
+  factory AppBadge.success(String label, {Key? key}) => AppBadge(key: key, label: label, color: AppColors.success);
+  factory AppBadge.warning(String label, {Key? key}) => AppBadge(key: key, label: label, color: AppColors.gold);
+  factory AppBadge.error(String label, {Key? key}) => AppBadge(key: key, label: label, color: AppColors.danger);
+  factory AppBadge.neutral(String label, {Key? key}) => AppBadge(key: key, label: label, color: AppColors.muted);
+
   final String label;
   final Color color;
   final Color? backgroundColor;

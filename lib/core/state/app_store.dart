@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:pill_reminder/core/utils/date_keys.dart';
@@ -422,3 +423,7 @@ class AppStore extends ChangeNotifier {
     if (notify) notifyListeners();
   }
 }
+
+/// Riverpod bridge to the application's existing SQLite-backed singleton.
+/// The singleton remains the sole mutable data owner during migration.
+final appStoreProvider = ChangeNotifierProvider<AppStore>((ref) => AppStore.instance);
