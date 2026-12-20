@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pill_reminder/core/notifications/index.dart';
 import 'package:pill_reminder/core/theme/index.dart';
 import 'package:pill_reminder/core/widgets/index.dart';
 
@@ -34,6 +35,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   late String _selectedType;
   late String _selectedFrequency;
   late List<TimeOfDay> _times;
+  late bool _isCritical;
 
   String? _typeError;
   String? _frequencyError;
@@ -60,6 +62,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     _selectedType = medicine?.type ?? '';
     _selectedFrequency = medicine?.frequency ?? '';
     _times = medicine != null ? List<TimeOfDay>.from(medicine.times) : [];
+    _isCritical = medicine?.isCritical ?? false;
   }
 
   @override
@@ -158,6 +161,23 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     if (_timesError != null) return _scrollTo(_timesKey);
     if (!formIsValid) return _scrollTo(_stockKey, focusNode: _stockFocusNode);
 
+    if (_times.isNotEmpty) {
+      final allowed = await PermissionGate.ensureNotificationAccess(
+        context,
+        reason:
+            'Enable notifications so HydroDose can alert you on time for ${_nameController.text.trim()}.',
+      );
+      if (!allowed) {
+        if (mounted) {
+          AppToast.error(
+            context,
+            'Notification permission is required to activate medicine reminders.',
+          );
+        }
+        return;
+      }
+    }
+
     final stockText = _stockController.text.trim();
     final old = widget.existingMedicine;
     final sameSchedule =
@@ -172,13 +192,16 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
 
     final result = MedicineEntry(
       id: old?.id,
+      blockId: old?.blockId,
       name: _nameController.text.trim(),
       dosage: _dosageController.text.trim(),
       type: _selectedType,
       frequency: _selectedFrequency,
       times: _times,
       stock: stockText.isEmpty ? null : int.tryParse(stockText),
+      isCritical: _isCritical,
       takenSlots: sameSchedule ? old.takenSlots : {},
+      skippedSlots: sameSchedule ? old.skippedSlots : {},
     );
     if (mounted) Navigator.pop(context, result);
   }
@@ -288,6 +311,21 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                       },
                     ),
                   ],
+                ),
+              ),
+              const AppGap.vertical(20),
+              AppCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                radius: 18,
+                child: SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  value: _isCritical,
+                  activeColor: AppColors.primary,
+                  onChanged: (v) => setState(() => _isCritical = v),
+                  title: AppText.cardTitle('Critical / Alarm Priority'),
+                  subtitle: AppText.caption(
+                    'Uses Android alarm-clock mode for maximum Doze bypass (shows a clock icon in status bar).',
+                  ),
                 ),
               ),
               const AppGap.vertical(28),

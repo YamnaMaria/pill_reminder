@@ -22,7 +22,7 @@ class CurvedNavigation extends StatelessWidget {
     Icons.water_drop_rounded,
     Icons.medication_rounded,
     Icons.insights_rounded,
-    Icons.person_rounded,
+    Icons.monitor_heart_rounded,
   ];
 
   static const _labels = [
@@ -30,7 +30,7 @@ class CurvedNavigation extends StatelessWidget {
     AppStrings.water,
     AppStrings.pills,
     AppStrings.insights,
-    AppStrings.profile,
+    AppStrings.health,
   ];
 
   @override

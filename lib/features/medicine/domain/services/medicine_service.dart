@@ -18,9 +18,22 @@ class MedicineService {
         .toSet();
     if (!takenSlots.add(slotIndex)) return null;
 
+    final skippedSlots = (medicine['skippedSlots'] as List? ?? const [])
+        .whereType<num>()
+        .map((value) => value.toInt())
+        .toSet()
+      ..remove(slotIndex);
+
     final sortedSlots = takenSlots.toList()..sort();
     final updated = Map<String, dynamic>.from(medicine)
-      ..['takenSlots'] = sortedSlots;
+      ..['takenSlots'] = sortedSlots
+      ..['skippedSlots'] = (skippedSlots.toList()..sort());
+
+    final currentStock = (updated['stock'] as num?)?.toInt();
+    if (currentStock != null && currentStock > 0) {
+      updated['stock'] = currentStock - 1;
+    }
+
     final medicineId = medicine['id']?.toString() ?? '';
     final event = <String, dynamic>{
       'id': '${medicineId}_${slotIndex}_${timestamp.microsecondsSinceEpoch}',
@@ -30,6 +43,37 @@ class MedicineService {
       'time': timestamp.toIso8601String(),
       'day': dateKey(timestamp),
       'status': 'taken',
+    };
+    return MedicineDoseMutation(updatedMedicine: updated, event: event);
+  }
+
+  MedicineDoseMutation? markDoseSkipped({
+    required Map<String, dynamic> medicine,
+    required int slotIndex,
+    required DateTime timestamp,
+  }) {
+    final times = medicine['times'] as List? ?? const [];
+    if (slotIndex < 0 || slotIndex >= times.length) return null;
+
+    final skippedSlots = (medicine['skippedSlots'] as List? ?? const [])
+        .whereType<num>()
+        .map((value) => value.toInt())
+        .toSet();
+    if (!skippedSlots.add(slotIndex)) return null;
+
+    final sortedSkipped = skippedSlots.toList()..sort();
+    final updated = Map<String, dynamic>.from(medicine)
+      ..['skippedSlots'] = sortedSkipped;
+
+    final medicineId = medicine['id']?.toString() ?? '';
+    final event = <String, dynamic>{
+      'id': '${medicineId}_skip_${slotIndex}_${timestamp.microsecondsSinceEpoch}',
+      'medicineId': medicineId,
+      'medicineName': medicine['name']?.toString() ?? 'Medicine',
+      'slotIndex': slotIndex,
+      'time': timestamp.toIso8601String(),
+      'day': dateKey(timestamp),
+      'status': 'skipped',
     };
     return MedicineDoseMutation(updatedMedicine: updated, event: event);
   }
@@ -44,7 +88,13 @@ class MedicineService {
         .toSet();
     if (!takenSlots.remove(slotIndex)) return null;
     final sortedSlots = takenSlots.toList()..sort();
-    return Map<String, dynamic>.from(medicine)..['takenSlots'] = sortedSlots;
+    final updated = Map<String, dynamic>.from(medicine)
+      ..['takenSlots'] = sortedSlots;
+    final currentStock = (updated['stock'] as num?)?.toInt();
+    if (currentStock != null) {
+      updated['stock'] = currentStock + 1;
+    }
+    return updated;
   }
 
   int scheduledDoseCount(Iterable<Map<String, dynamic>> medicines) =>

@@ -6,6 +6,7 @@ abstract final class AppStrings {
   static const water = 'Water';
   static const pills = 'Pills';
   static const insights = 'Insights';
+  static const health = 'Health';
   static const profile = 'You';
   static const settings = 'Your preferences';
   static const cancel = 'Cancel';

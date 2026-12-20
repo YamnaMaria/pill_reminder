@@ -1,0 +1,571 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:pill_reminder/core/state/app_store.dart';
+import 'package:pill_reminder/core/utils/date_keys.dart';
+import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
+
+import 'android_reliability_service.dart';
+import 'notification_ids.dart';
+import 'notification_payload.dart';
+import 'schedule_engine.dart';
+
+/// Top-level background entry point invoked by Android when a user taps a
+/// notification action button while the app is terminated.
+@pragma('vm:entry-point')
+Future<void> notificationTapBackground(NotificationResponse response) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await NotificationService.instance.ensureTimeZoneInitialized();
+  await AppStore.instance.initialize();
+  await NotificationService.instance.handleActionResponse(
+    response,
+    isBackgroundIsolate: true,
+  );
+}
+
+class NotificationRouteIntent {
+  const NotificationRouteIntent({
+    required this.tabIndex,
+    this.medicineId,
+    this.slotIndex,
+  });
+
+  /// 0 = Today, 1 = Water, 2 = Pills, 3 = Insights, 4 = Health/BMI
+  final int tabIndex;
+  final String? medicineId;
+  final int? slotIndex;
+}
+
+class NotificationService {
+  NotificationService._();
+  static final NotificationService instance = NotificationService._();
+
+  final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
+  final ScheduleEngine _engine = const ScheduleEngine();
+
+  final ValueNotifier<NotificationRouteIntent?> routeIntent =
+      ValueNotifier<NotificationRouteIntent?>(null);
+
+  bool _initialized = false;
+  bool _tzInitialized = false;
+  String _timezoneName = 'UTC';
+  String? _lastReconcileHash;
+  bool _reconciling = false;
+
+  /// Optional foreground context hint so duplicate loud alerts can be suppressed
+  /// when the user is already viewing the exact screen.
+  int currentTabIndex = 0;
+
+  Future<void> ensureTimeZoneInitialized() async {
+    if (_tzInitialized) return;
+    tz_data.initializeTimeZones();
+    try {
+      _timezoneName = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(_timezoneName));
+    } catch (_) {
+      _timezoneName = 'UTC';
+      tz.setLocalLocation(tz.UTC);
+    }
+    _tzInitialized = true;
+  }
+
+  Future<void> initialize() async {
+    if (_initialized) return;
+    await ensureTimeZoneInitialized();
+
+    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const initSettings = InitializationSettings(android: androidInit);
+
+    await _plugin.initialize(
+      initSettings,
+      onDidReceiveNotificationResponse: _onForegroundOrBackgroundTap,
+      onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
+    );
+
+    if (Platform.isAndroid) {
+      await _createAndroidChannels();
+    }
+
+    AppStore.instance.onScheduleDirty = () => reconcile();
+    _initialized = true;
+  }
+
+  Future<void> _createAndroidChannels() async {
+    final androidPlugin = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (androidPlugin == null) return;
+
+    await androidPlugin.createNotificationChannel(
+      const AndroidNotificationChannel(
+        NotificationIds.channelPillCritical,
+        'Critical Pill Alarms',
+        description:
+            'High-priority medication reminders that bypass Doze and alert on time.',
+        importance: Importance.max,
+        playSound: true,
+        enableVibration: true,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      ),
+    );
+
+    await androidPlugin.createNotificationChannel(
+      const AndroidNotificationChannel(
+        NotificationIds.channelPillFollowup,
+        'Pill Follow-up Nudges',
+        description: 'Missed-dose and snooze follow-up reminders.',
+        importance: Importance.high,
+        playSound: true,
+        enableVibration: true,
+      ),
+    );
+
+    await androidPlugin.createNotificationChannel(
+      const AndroidNotificationChannel(
+        NotificationIds.channelWaterReminders,
+        'Water Reminders',
+        description: 'Gentle hydration check-ins during your active hours.',
+        importance: Importance.defaultImportance,
+        playSound: true,
+      ),
+    );
+
+    await androidPlugin.createNotificationChannel(
+      const AndroidNotificationChannel(
+        NotificationIds.channelHealthEngagement,
+        'Health & BMI Insights',
+        description:
+            'Weekly BMI weight check-ins, low-stock alerts, and daily summaries.',
+        importance: Importance.low,
+        playSound: false,
+      ),
+    );
+  }
+
+  /// Must be called after the first frame so GoRouter / MainShell is mounted.
+  Future<void> checkLaunchDetailsAfterFirstFrame() async {
+    if (!_initialized) return;
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (details != null &&
+        details.didNotificationLaunchApp &&
+        details.notificationResponse != null) {
+      await _onForegroundOrBackgroundTap(details.notificationResponse!);
+    }
+  }
+
+  Future<void> _onForegroundOrBackgroundTap(
+    NotificationResponse response,
+  ) async {
+    if (response.actionId != null && response.actionId!.isNotEmpty) {
+      await handleActionResponse(response, isBackgroundIsolate: false);
+      return;
+    }
+
+    final payload = NotificationPayload.decode(response.payload);
+    if (payload == null) return;
+    routeIntent.value = _intentForPayload(payload);
+  }
+
+  NotificationRouteIntent _intentForPayload(NotificationPayload payload) {
+    return switch (payload.type) {
+      'pill' || 'pill_followup' || 'low_stock' => NotificationRouteIntent(
+        tabIndex: 2,
+        medicineId: payload.medicineId,
+        slotIndex: payload.slotIndex,
+      ),
+      'water' => const NotificationRouteIntent(tabIndex: 1),
+      'bmi_checkin' => const NotificationRouteIntent(tabIndex: 4),
+      'missed_summary' => const NotificationRouteIntent(tabIndex: 3),
+      _ => const NotificationRouteIntent(tabIndex: 0),
+    };
+  }
+
+  Future<void> handleActionResponse(
+    NotificationResponse response, {
+    required bool isBackgroundIsolate,
+  }) async {
+    final payload = NotificationPayload.decode(response.payload);
+    final actionId = response.actionId ?? '';
+    final store = AppStore.instance;
+    if (payload == null) return;
+
+    switch (actionId) {
+      case 'pill_taken':
+        if (payload.medicineId != null && payload.slotIndex != null) {
+          await store.markMedicineDoseTaken(
+            medicineId: payload.medicineId!,
+            slotIndex: payload.slotIndex!,
+            triggerReconcile: false,
+          );
+          if (payload.blockId != null) {
+            await cancelDoseFollowupsAndSnoozes(
+              blockId: payload.blockId!,
+              dayOffset: payload.dayOffset ?? 0,
+              slotIndex: payload.slotIndex!,
+            );
+          }
+        }
+      case 'pill_skip':
+        if (payload.medicineId != null && payload.slotIndex != null) {
+          await store.markMedicineDoseSkipped(
+            medicineId: payload.medicineId!,
+            slotIndex: payload.slotIndex!,
+            triggerReconcile: false,
+          );
+          if (payload.blockId != null) {
+            await cancelDoseFollowupsAndSnoozes(
+              blockId: payload.blockId!,
+              dayOffset: payload.dayOffset ?? 0,
+              slotIndex: payload.slotIndex!,
+            );
+          }
+        }
+      case 'pill_snooze':
+        if (payload.medicineId != null &&
+            payload.blockId != null &&
+            payload.slotIndex != null) {
+          await _schedulePillSnooze(
+            payload: payload,
+            minutes: store.medicineSnoozeMinutes,
+          );
+        }
+      case 'water_add_250':
+        final amount = payload.amountMl ?? store.glassMl;
+        await store.addWater(amount, false);
+        if (store.waterMl >= store.targetMl) {
+          await cancelTodayWaterSlots();
+        }
+      case 'water_snooze':
+        await _scheduleWaterSnooze(
+          amountMl: payload.amountMl ?? store.glassMl,
+          minutes: 20,
+        );
+    }
+
+    if (!isBackgroundIsolate) {
+      await reconcile(force: true);
+    } else {
+      await reconcile(force: true);
+    }
+  }
+
+  Future<void> cancelDoseFollowupsAndSnoozes({
+    required int blockId,
+    required int dayOffset,
+    required int slotIndex,
+  }) async {
+    final primaryId = NotificationIds.pillPrimaryId(
+      blockId: blockId,
+      dayOffset: dayOffset,
+      slotIndex: slotIndex,
+    );
+    await _plugin.cancel(primaryId);
+    for (var kind = 0; kind <= 2; kind++) {
+      final fId = NotificationIds.pillFollowupId(
+        blockId: blockId,
+        dayOffset: dayOffset,
+        slotIndex: slotIndex,
+        kind: kind,
+      );
+      await _plugin.cancel(fId);
+    }
+  }
+
+  Future<void> cancelTodayWaterSlots() async {
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final req in pending) {
+      if (NotificationIds.isTodayWaterId(req.id)) {
+        await _plugin.cancel(req.id);
+      }
+    }
+  }
+
+  Future<void> _schedulePillSnooze({
+    required NotificationPayload payload,
+    required int minutes,
+  }) async {
+    final snoozeId = NotificationIds.pillFollowupId(
+      blockId: payload.blockId!,
+      dayOffset: payload.dayOffset ?? 0,
+      slotIndex: payload.slotIndex!,
+      kind: 2,
+    );
+    final medName = payload.title ?? 'your medicine';
+    final scheduledAt = DateTime.now().add(Duration(minutes: minutes));
+    final spec = ScheduledNotificationSpec(
+      id: snoozeId,
+      channelId: NotificationIds.channelPillFollowup,
+      scheduledAt: scheduledAt,
+      title: 'Snoozed: $medName',
+      body: 'Reminder snoozed for $minutes minutes — Tap to mark taken.',
+      payload: payload,
+      deliveryMode: ScheduleDeliveryMode.exactAllowWhileIdle,
+      actions: ScheduleEngine.pillActions,
+    );
+    await _scheduleSpec(spec, canScheduleExact: true);
+  }
+
+  Future<void> _scheduleWaterSnooze({
+    required int amountMl,
+    required int minutes,
+  }) async {
+    final snoozeId = NotificationIds.waterSnoozeId(
+      DateTime.now().minute * 60 + DateTime.now().second,
+    );
+    final scheduledAt = DateTime.now().add(Duration(minutes: minutes));
+    final spec = ScheduledNotificationSpec(
+      id: snoozeId,
+      channelId: NotificationIds.channelWaterReminders,
+      scheduledAt: scheduledAt,
+      title: 'Hydration reminder',
+      body: 'Snoozed water check-in (+$amountMl ml).',
+      payload: NotificationPayload(type: 'water', amountMl: amountMl),
+      deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
+      actions: ScheduleEngine.waterActions,
+    );
+    await _scheduleSpec(spec, canScheduleExact: false);
+  }
+
+  /// Reconciles the 7-day water & 14-day pill rolling windows plus engagement
+  /// caps. Safe to call on startup, resume, DB edits, and background actions.
+  Future<void> reconcile({bool force = false}) async {
+    if (!_initialized || _reconciling) return;
+    _reconciling = true;
+    try {
+      await ensureTimeZoneInitialized();
+      final nativeDirty = await AndroidReliabilityService.instance
+          .consumePendingReconcile();
+      final status = await AndroidReliabilityService.instance.getStatus();
+      if (!status.notificationsEnabled) {
+        return;
+      }
+
+      final store = AppStore.instance;
+      final now = DateTime.now();
+      await store.reconcileMissedDoses(now);
+
+      final todayKey = dateKey(now);
+      final yesterdayKey = dateKey(now.subtract(const Duration(days: 1)));
+
+      final medInputs = <MedicineScheduleInput>[];
+      for (final raw in store.medicines) {
+        final blockId = (raw['blockId'] as num?)?.toInt();
+        if (blockId == null || blockId <= 0) continue;
+        final times = (raw['times'] as List? ?? const []).map((v) {
+          final parts = v.toString().split(':');
+          return (
+            hour: (int.tryParse(parts.first) ?? 8).clamp(0, 23),
+            minute: (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0)
+                .clamp(0, 59),
+          );
+        }).toList();
+
+        medInputs.add(
+          MedicineScheduleInput(
+            id: raw['id']?.toString() ?? '',
+            blockId: blockId,
+            name: raw['name']?.toString() ?? 'Medicine',
+            dosage: raw['dosage']?.toString() ?? '',
+            times: times,
+            takenSlotsToday: (raw['takenSlots'] as List? ?? const [])
+                .whereType<num>()
+                .map((e) => e.toInt())
+                .toSet(),
+            skippedSlotsToday: (raw['skippedSlots'] as List? ?? const [])
+                .whereType<num>()
+                .map((e) => e.toInt())
+                .toSet(),
+            stock: (raw['stock'] as num?)?.toInt(),
+            isCritical: raw['isCritical'] == true,
+          ),
+        );
+      }
+
+      final input = ScheduleEngineInput(
+        now: now,
+        timezoneName: _timezoneName,
+        medicines: medInputs,
+        medicineRemindersEnabled:
+            store.preferences['medicineReminders'] ?? true,
+        waterRemindersEnabled: store.preferences['waterReminders'] ?? true,
+        healthEngagementEnabled:
+            store.preferences['healthEngagementReminders'] ?? true,
+        bmiWeeklyCheckInEnabled:
+            store.preferences['bmiWeeklyCheckIn'] ?? true,
+        waterGoalMetToday:
+            store.targetMl > 0 && store.waterMl >= store.targetMl,
+        waterTargetMl: store.targetMl,
+        waterGlassMl: store.glassMl,
+        waterIntervalMinutes: store.waterReminderIntervalMinutes,
+        wakeTime: store.wakeTime,
+        sleepTime: store.sleepTime,
+        firstLaunchAt: store.firstLaunchAt,
+        lastActiveAt: store.lastActiveAt,
+        lastWeightLogAt: store.lastWeightLogAt,
+        missedYesterdayCount: store.missedCountForDate(yesterdayKey),
+        missedSummarySentToday: store.lastMissedSummaryDate == todayKey,
+        lowStockSentToday: store.lastLowStockAlertDate == todayKey,
+        canScheduleExactAlarms: status.canScheduleExactAlarms,
+      );
+
+      final plan = _engine.buildPlan(input);
+      if (!force && !nativeDirty && _lastReconcileHash == plan.reconcileHash) {
+        return;
+      }
+
+      final desiredIds = <int>{for (final s in plan.specs) s.id};
+      final pending = await _plugin.pendingNotificationRequests();
+      for (final req in pending) {
+        // Never cancel active snoozes unless explicitly replaced; cancel all
+        // stale managed water/pill/engagement IDs not in the new plan.
+        final isSnooze =
+            (req.id >= NotificationIds.waterSnoozeMin &&
+                req.id <= NotificationIds.waterSnoozeMax) ||
+            (req.id >= NotificationIds.pillFollowupMin && req.id % 3 == 2);
+        if (NotificationIds.isManagedId(req.id) &&
+            !isSnooze &&
+            !desiredIds.contains(req.id)) {
+          await _plugin.cancel(req.id);
+        }
+      }
+
+      for (final spec in plan.specs) {
+        await _scheduleSpec(
+          spec,
+          canScheduleExact: status.canScheduleExactAlarms,
+        );
+      }
+
+      _lastReconcileHash = plan.reconcileHash;
+    } catch (e) {
+      debugPrint('NotificationService.reconcile error: $e');
+    } finally {
+      _reconciling = false;
+    }
+  }
+
+  Future<void> _scheduleSpec(
+    ScheduledNotificationSpec spec, {
+    required bool canScheduleExact,
+  }) async {
+    final tzTime = tz.TZDateTime.from(spec.scheduledAt, tz.local);
+    if (!tzTime.isAfter(tz.TZDateTime.now(tz.local))) return;
+
+    final store = AppStore.instance;
+    final soundEnabled = store.preferences['sound'] ?? true;
+    final vibrationEnabled = store.preferences['vibration'] ?? false;
+
+    final isPillCritical =
+        spec.channelId == NotificationIds.channelPillCritical;
+    final isPillFollowup =
+        spec.channelId == NotificationIds.channelPillFollowup;
+
+    final androidDetails = AndroidNotificationDetails(
+      spec.channelId,
+      _channelName(spec.channelId),
+      importance: isPillCritical
+          ? Importance.max
+          : (isPillFollowup
+                ? Importance.high
+                : (spec.channelId == NotificationIds.channelWaterReminders
+                      ? Importance.defaultImportance
+                      : Importance.low)),
+      priority: isPillCritical
+          ? Priority.max
+          : (isPillFollowup ? Priority.high : Priority.defaultPriority),
+      category: isPillCritical
+          ? AndroidNotificationCategory.alarm
+          : (isPillFollowup
+                ? AndroidNotificationCategory.reminder
+                : AndroidNotificationCategory.status),
+      audioAttributesUsage: isPillCritical
+          ? AudioAttributesUsage.alarm
+          : AudioAttributesUsage.notification,
+      playSound: isPillCritical ? true : soundEnabled,
+      enableVibration: isPillCritical ? true : vibrationEnabled,
+      actions: spec.actions
+          .map(
+            (a) => AndroidNotificationAction(
+              a.id,
+              a.label,
+              showsUserInterface: false,
+              cancelNotification: true,
+            ),
+          )
+          .toList(),
+    );
+
+    final mode = switch (spec.deliveryMode) {
+      ScheduleDeliveryMode.alarmClock when canScheduleExact =>
+        AndroidScheduleMode.alarmClock,
+      ScheduleDeliveryMode.exactAllowWhileIdle when canScheduleExact =>
+        AndroidScheduleMode.exactAllowWhileIdle,
+      _ => AndroidScheduleMode.inexactAllowWhileIdle,
+    };
+
+    try {
+      await _plugin.zonedSchedule(
+        spec.id,
+        spec.title,
+        spec.body,
+        tzTime,
+        NotificationDetails(android: androidDetails),
+        payload: spec.payload.encode(),
+        androidScheduleMode: mode,
+      );
+    } catch (_) {
+      // Safe fallback to inexactAllowWhileIdle if exact alarm permission was revoked mid-flight.
+      if (mode != AndroidScheduleMode.inexactAllowWhileIdle) {
+        await _plugin.zonedSchedule(
+          spec.id,
+          spec.title,
+          spec.body,
+          tzTime,
+          NotificationDetails(android: androidDetails),
+          payload: spec.payload.encode(),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+      }
+    }
+  }
+
+  /// Sends an immediate test alarm on the `pill_critical` channel so the user
+  /// can verify heads-up display, sound, and action buttons.
+  Future<void> sendTestPillAlert() async {
+    const androidDetails = AndroidNotificationDetails(
+      NotificationIds.channelPillCritical,
+      'Critical Pill Alarms',
+      importance: Importance.max,
+      priority: Priority.max,
+      category: AndroidNotificationCategory.alarm,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      playSound: true,
+      enableVibration: true,
+      actions: [
+        AndroidNotificationAction('pill_taken', 'Mark Taken'),
+        AndroidNotificationAction('pill_snooze', 'Snooze 10m'),
+      ],
+    );
+    await _plugin.show(
+      NotificationIds.testPillAlert,
+      'Test Pill Alarm',
+      'HydroDose critical pill channel is working properly.',
+      const NotificationDetails(android: androidDetails),
+      payload: const NotificationPayload(type: 'test').encode(),
+    );
+  }
+
+  String _channelName(String channelId) => switch (channelId) {
+    NotificationIds.channelPillCritical => 'Critical Pill Alarms',
+    NotificationIds.channelPillFollowup => 'Pill Follow-up Nudges',
+    NotificationIds.channelWaterReminders => 'Water Reminders',
+    _ => 'Health & BMI Insights',
+  };
+}

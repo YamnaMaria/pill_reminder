@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pill_reminder/core/l10n/app_strings.dart';
+import 'package:pill_reminder/core/notifications/index.dart';
+import 'package:pill_reminder/core/state/app_store.dart';
 import 'package:pill_reminder/core/theme/index.dart';
 import 'package:pill_reminder/core/widgets/index.dart';
 
@@ -61,6 +63,15 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog> {
     if (!isValid) {
       AppToast.error(context, 'Enter a valid glass size and daily goal.');
       return;
+    }
+
+    if (AppStore.instance.preferences['waterReminders'] ?? true) {
+      final allowed = await PermissionGate.ensureNotificationAccess(
+        context,
+        reason:
+            'Allow notifications to keep your hydration reminders active.',
+      );
+      if (!allowed) return;
     }
 
     setState(() => _isSaving = true);

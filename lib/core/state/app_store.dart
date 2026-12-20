@@ -35,18 +35,66 @@ class AppStore extends ChangeNotifier {
   int medicineSnoozeMinutes = 10;
   String wakeTime = '07:00';
   String sleepTime = '22:00';
+  int nextMedicineBlockId = 1;
+
+  // Health / BMI profile fields
+// Defaults are placeholders only. They are NOT user-entered measurements.
+  bool hasHeightMeasurement = false;
+  bool hasWeightMeasurement = false;
+
+  bool get healthProfileCompleted =>
+      hasHeightMeasurement && hasWeightMeasurement;
+
+  double heightCm = 170.0;
+  double weightKg = 70.0;
+
+  bool hasHeightEntry = false;
+  bool hasWeightEntry = false;
+
+  double? targetWeightKg;
+  int age = 28;
+  String gender = 'male';
+  String activityLevel = 'moderate';
+  bool autoWaterFromWeight = false;
+
+  /// BMI is calculated only after the user has entered both measurements.
+  double? get bmi {
+    if (!hasHeightEntry || !hasWeightEntry || heightCm <= 0) {
+      return null;
+    }
+
+    final heightM = heightCm / 100;
+    return weightKg / (heightM * heightM);
+  }
+
+  bool get hasBmiProfile => hasHeightEntry && hasWeightEntry;
+
+
+  // Engagement & reliability metadata
+  DateTime firstLaunchAt = DateTime.now();
+  DateTime lastActiveAt = DateTime.now();
+  DateTime? lastWeightLogAt;
+  String lastLowStockAlertDate = '';
+  String lastMissedSummaryDate = '';
+
   final List<Map<String, dynamic>> medicines = [];
   final List<Map<String, dynamic>> waterEntries = [];
   final List<Map<String, dynamic>> waterActivityLogs = [];
   final List<Map<String, dynamic>> waterHistory = [];
   final List<Map<String, dynamic>> medicineDoseLogs = [];
   final List<Map<String, dynamic>> medicineScheduleHistory = [];
+  final List<Map<String, dynamic>> weightHistory = [];
   final Map<String, bool> preferences = {
     'waterReminders': true,
     'medicineReminders': true,
     'sound': true,
     'vibration': false,
+    'healthEngagementReminders': true,
+    'bmiWeeklyCheckIn': true,
   };
+
+  /// Optional callback invoked whenever schedule-relevant state changes.
+  Future<void> Function()? onScheduleDirty;
 
   int get targetMl => waterUnit == 'glasses' ? glassMl * goalGlasses : goalMl;
 
@@ -81,6 +129,19 @@ class AppStore extends ChangeNotifier {
 
   Future<void> initialize() async {
     if (ready) return;
+    await _loadFromDisk(isInitial: true);
+    ready = true;
+    notifyListeners();
+  }
+
+  /// Reloads state from SQLite (used on AppLifecycleState.resumed to reflect
+  /// changes written by the headless background notification isolate).
+  Future<void> reloadFromStorage() async {
+    await _loadFromDisk(isInitial: false);
+    notifyListeners();
+  }
+
+  Future<void> _loadFromDisk({required bool isInitial}) async {
     final values = await _repository.readAll();
     glassMl = int.tryParse(values['glassMl'] ?? '') ?? 250;
     goalGlasses = int.tryParse(values['goalGlasses'] ?? '') ?? 9;
@@ -92,6 +153,46 @@ class AppStore extends ChangeNotifier {
         int.tryParse(values['medicineSnoozeMinutes'] ?? '') ?? 10;
     wakeTime = values['wakeTime'] ?? '07:00';
     sleepTime = values['sleepTime'] ?? '22:00';
+    nextMedicineBlockId =
+        int.tryParse(values['nextMedicineBlockId'] ?? '') ?? 1;
+
+// Health profile: never treat fallback values as user-entered measurements.
+    final storedHeight = double.tryParse(values['heightCm'] ?? '');
+    final storedWeight = double.tryParse(values['weightKg'] ?? '');
+
+    heightCm = storedHeight ?? 170.0;
+    weightKg = storedWeight ?? 70.0;
+
+// Explicit flags are used for new installations.
+// For older installations, the existence of saved measurement keys
+// indicates that the previous Health profile was saved by the user.
+    hasHeightEntry = values.containsKey('hasHeightEntry')
+        ? values['hasHeightEntry'] == 'true'
+        : storedHeight != null;
+
+    hasWeightEntry = values.containsKey('hasWeightEntry')
+        ? values['hasWeightEntry'] == 'true'
+        : storedWeight != null;
+
+    targetWeightKg = double.tryParse(values['targetWeightKg'] ?? '');
+    age = int.tryParse(values['age'] ?? '') ?? 28;
+    gender = values['gender'] ?? 'male';
+    activityLevel = values['activityLevel'] ?? 'moderate';
+    autoWaterFromWeight = values['autoWaterFromWeight'] == 'true';
+
+    final now = DateTime.now();
+    final firstLaunchRaw = values['firstLaunchAt'];
+    if (firstLaunchRaw == null || firstLaunchRaw.isEmpty) {
+      firstLaunchAt = now;
+      await _write('firstLaunchAt', firstLaunchAt.toIso8601String());
+    } else {
+      firstLaunchAt = DateTime.tryParse(firstLaunchRaw) ?? now;
+    }
+    lastActiveAt =
+        DateTime.tryParse(values['lastActiveAt'] ?? '') ?? firstLaunchAt;
+    lastWeightLogAt = DateTime.tryParse(values['lastWeightLogAt'] ?? '');
+    lastLowStockAlertDate = values['lastLowStockAlertDate'] ?? '';
+    lastMissedSummaryDate = values['lastMissedSummaryDate'] ?? '';
 
     waterHistory
       ..clear()
@@ -105,6 +206,10 @@ class AppStore extends ChangeNotifier {
     medicineScheduleHistory
       ..clear()
       ..addAll(_decodeList(values['medicineScheduleHistory']));
+    weightHistory
+      ..clear()
+      ..addAll(_decodeList(values['weightHistory']));
+
     final today = _today();
     _activeWaterDay = today;
     if (values['waterDay'] != today) {
@@ -133,6 +238,7 @@ class AppStore extends ChangeNotifier {
     if (values['medicineTakenDay'] != today) {
       for (final medicine in medicines) {
         medicine['takenSlots'] = <int>[];
+        medicine['skippedSlots'] = <int>[];
       }
       await _write('medicineTakenDay', today);
     }
@@ -146,14 +252,27 @@ class AppStore extends ChangeNotifier {
             'medicine_${DateTime.now().microsecondsSinceEpoch}_$index';
         medicinesChanged = true;
       }
+      final blockId = (medicine['blockId'] as num?)?.toInt();
+      if (blockId == null || blockId <= 0) {
+        medicine['blockId'] = nextMedicineBlockId++;
+        medicinesChanged = true;
+      } else if (blockId >= nextMedicineBlockId) {
+        nextMedicineBlockId = blockId + 1;
+      }
       final takenSlots = (medicine['takenSlots'] as List? ?? const [])
           .whereType<num>()
           .map((value) => value.toInt())
           .toSet();
       medicine['takenSlots'] = takenSlots.toList()..sort();
+      final skippedSlots = (medicine['skippedSlots'] as List? ?? const [])
+          .whereType<num>()
+          .map((value) => value.toInt())
+          .toSet();
+      medicine['skippedSlots'] = skippedSlots.toList()..sort();
     }
     if (medicinesChanged || values['medicineTakenDay'] != today) {
       await _medicineRepository.saveMedicines(medicines);
+      await _write('nextMedicineBlockId', '$nextMedicineBlockId');
     }
 
     // Preserve today's already-marked doses from the original v1 format.
@@ -189,13 +308,14 @@ class AppStore extends ChangeNotifier {
     )) {
       await _medicineRepository.saveLegacyDoseLogs(medicineDoseLogs);
     }
+
     for (final key in preferences.keys.toList()) {
-      preferences[key] =
-          (values[key] ?? (key == 'vibration' ? 'false' : 'true')) == 'true';
+      final defaultVal = key == 'vibration' ? 'false' : 'true';
+      preferences[key] = (values[key] ?? defaultVal) == 'true';
     }
-    await _saveMedicineScheduleSnapshot();
-    ready = true;
-    notifyListeners();
+    if (isInitial) {
+      await _saveMedicineScheduleSnapshot();
+    }
   }
 
   List<Map<String, dynamic>> _decodeList(String? raw) {
@@ -218,20 +338,36 @@ class AppStore extends ChangeNotifier {
   Future<void> _writeAll(Map<String, String> values) =>
       _repository.writeAll(values);
 
+  Future<void> touchLastActive() async {
+    lastActiveAt = DateTime.now();
+    await _write('lastActiveAt', lastActiveAt.toIso8601String());
+  }
+
   /// Replaces the medicine collection as one application-level operation.
-  /// Screens pass values; persistence and schedule snapshots stay here.
   Future<void> replaceMedicines(List<Map<String, dynamic>> updated) async {
     medicines
       ..clear()
       ..addAll(updated.map((medicine) => Map<String, dynamic>.from(medicine)));
+    for (final medicine in medicines) {
+      final blockId = (medicine['blockId'] as num?)?.toInt();
+      if (blockId == null || blockId <= 0) {
+        medicine['blockId'] = nextMedicineBlockId++;
+      } else if (blockId >= nextMedicineBlockId) {
+        nextMedicineBlockId = blockId + 1;
+      }
+    }
     await saveMedicines();
   }
 
   Future<void> saveMedicines() async {
     await _medicineRepository.saveMedicines(medicines);
-    await _write('medicineTakenDay', _today());
+    await _writeAll({
+      'medicineTakenDay': _today(),
+      'nextMedicineBlockId': '$nextMedicineBlockId',
+    });
     await _saveMedicineScheduleSnapshot();
     notifyListeners();
+    await onScheduleDirty?.call();
   }
 
   Future<void> _saveMedicineScheduleSnapshot() async {
@@ -261,11 +397,11 @@ class AppStore extends ChangeNotifier {
     await _medicineRepository.saveScheduleHistory(medicineScheduleHistory);
   }
 
-  /// Completes a scheduled dose and stores its historical event in one place.
-  /// Both Home and Medicine screens call this method; neither owns dose logic.
+  /// Completes a scheduled dose, decrements inventory, and logs the event.
   Future<bool> markMedicineDoseTaken({
     required String medicineId,
     required int slotIndex,
+    bool triggerReconcile = true,
   }) async {
     final medicineIndex = medicines.indexWhere(
       (item) => item['id']?.toString() == medicineId,
@@ -290,7 +426,48 @@ class AppStore extends ChangeNotifier {
       medicines: medicines,
       doseLogs: medicineDoseLogs,
     );
+    await touchLastActive();
     notifyListeners();
+    if (triggerReconcile) {
+      await onScheduleDirty?.call();
+    }
+    return true;
+  }
+
+  /// Marks a scheduled dose as skipped for today.
+  Future<bool> markMedicineDoseSkipped({
+    required String medicineId,
+    required int slotIndex,
+    bool triggerReconcile = true,
+  }) async {
+    final medicineIndex = medicines.indexWhere(
+      (item) => item['id']?.toString() == medicineId,
+    );
+    if (medicineIndex < 0) return false;
+
+    final eventTime = DateTime.now();
+    final mutation = _medicineService.markDoseSkipped(
+      medicine: medicines[medicineIndex],
+      slotIndex: slotIndex,
+      timestamp: eventTime,
+    );
+    if (mutation == null) return false;
+
+    medicines[medicineIndex] = mutation.updatedMedicine;
+    medicineDoseLogs.insert(0, mutation.event);
+    if (medicineDoseLogs.length > 5000) {
+      medicineDoseLogs.removeRange(5000, medicineDoseLogs.length);
+    }
+
+    await _medicineRepository.saveDoseState(
+      medicines: medicines,
+      doseLogs: medicineDoseLogs,
+    );
+    await touchLastActive();
+    notifyListeners();
+    if (triggerReconcile) {
+      await onScheduleDirty?.call();
+    }
     return true;
   }
 
@@ -326,8 +503,74 @@ class AppStore extends ChangeNotifier {
       doseLogs: medicineDoseLogs,
     );
     notifyListeners();
+    await onScheduleDirty?.call();
     return true;
   }
+
+  /// Flips doses past cutoff (T + 3h) that are still pending to 'missed' in DB.
+  Future<int> reconcileMissedDoses(DateTime now) async {
+    final today = dateKey(now);
+    var addedCount = 0;
+
+    for (final med in medicines) {
+      final id = med['id']?.toString() ?? '';
+      final name = med['name']?.toString() ?? 'Medicine';
+      final times = med['times'] as List? ?? const [];
+      final taken = (med['takenSlots'] as List? ?? const [])
+          .whereType<num>()
+          .map((e) => e.toInt())
+          .toSet();
+      final skipped = (med['skippedSlots'] as List? ?? const [])
+          .whereType<num>()
+          .map((e) => e.toInt())
+          .toSet();
+
+      for (var slot = 0; slot < times.length; slot++) {
+        if (taken.contains(slot) || skipped.contains(slot)) continue;
+        final parts = times[slot].toString().split(':');
+        final h = int.tryParse(parts.first) ?? 0;
+        final m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+        final scheduledAt = DateTime(now.year, now.month, now.day, h, m);
+        final cutoff = scheduledAt.add(const Duration(hours: 3));
+        if (!now.isAfter(cutoff)) continue;
+
+        final alreadyLogged = medicineDoseLogs.any(
+          (log) =>
+              log['medicineId'] == id &&
+              log['slotIndex'] == slot &&
+              log['day'] == today,
+        );
+        if (!alreadyLogged) {
+          medicineDoseLogs.insert(0, {
+            'id': '${id}_missed_${slot}_${now.microsecondsSinceEpoch}',
+            'medicineId': id,
+            'medicineName': name,
+            'slotIndex': slot,
+            'time': cutoff.toIso8601String(),
+            'day': today,
+            'status': 'missed',
+          });
+          addedCount++;
+        }
+      }
+    }
+
+    if (addedCount > 0) {
+      if (medicineDoseLogs.length > 5000) {
+        medicineDoseLogs.removeRange(5000, medicineDoseLogs.length);
+      }
+      await _medicineRepository.saveDoseState(
+        medicines: medicines,
+        doseLogs: medicineDoseLogs,
+      );
+      notifyListeners();
+    }
+    return addedCount;
+  }
+
+  int missedCountForDate(String day) => medicineDoseLogs
+      .where((log) => log['day'] == day && log['status'] == 'missed')
+      .length;
 
   void _rolloverWaterDay() {
     final today = _today();
@@ -339,7 +582,7 @@ class AppStore extends ChangeNotifier {
   }
 
   /// Adds a fixed millilitre amount. Used when the user tracks in ml mode.
-  Future<void> addWater([int? amount]) async {
+  Future<void> addWater([int? amount, bool triggerReconcile = true]) async {
     _rolloverWaterDay();
     final value = amount ?? glassMl;
     if (value <= 0) return;
@@ -354,10 +597,13 @@ class AppStore extends ChangeNotifier {
     waterActivityLogs.insert(0, Map<String, dynamic>.from(entry));
     _recalculateWaterMl();
     await _persistWater();
+    await touchLastActive();
+    if (triggerReconcile) {
+      await onScheduleDirty?.call();
+    }
   }
 
   /// Stores both the selected glass quantity and its ml equivalent at log time.
-  /// Later glass-size changes never rewrite the historical ml amount.
   Future<void> addGlasses(double glasses) async {
     _rolloverWaterDay();
     if (!glasses.isFinite || glasses <= 0) return;
@@ -373,6 +619,8 @@ class AppStore extends ChangeNotifier {
     waterActivityLogs.insert(0, Map<String, dynamic>.from(entry));
     _recalculateWaterMl();
     await _persistWater();
+    await touchLastActive();
+    await onScheduleDirty?.call();
   }
 
   int entryMl(Map<String, dynamic> entry) {
@@ -401,6 +649,7 @@ class AppStore extends ChangeNotifier {
     }
     _recalculateWaterMl();
     await _persistWater();
+    await onScheduleDirty?.call();
   }
 
   Future<void> resetWater() async {
@@ -410,6 +659,7 @@ class AppStore extends ChangeNotifier {
     waterActivityLogs.removeWhere((entry) => entry['day'] == _today());
     _recalculateWaterMl();
     await _persistWater();
+    await onScheduleDirty?.call();
   }
 
   Future<void> configureWater({
@@ -435,6 +685,7 @@ class AppStore extends ChangeNotifier {
       unit: waterUnit,
     );
     await _persistWater(notify: notify);
+    await onScheduleDirty?.call();
   }
 
   Future<void> updateReminderSettings({
@@ -456,6 +707,181 @@ class AppStore extends ChangeNotifier {
       'sleepTime': sleepTime,
     });
     notifyListeners();
+    await onScheduleDirty?.call();
+  }
+
+  /// Updates Health / BMI profile and optionally syncs daily water goal.
+  ///
+  /// Height and weight can be added or updated independently.
+  /// BMI is available only when both measurements have been entered.
+  Future<void> updateHealthProfile({
+    double? newHeightCm,
+    double? newWeightKg,
+    double? newTargetWeightKg,
+    bool clearHeight = false,
+    bool clearWeight = false,
+    bool clearTargetWeight = false,
+    int? newAge,
+    String? newGender,
+    String? newActivityLevel,
+    bool? newAutoWaterFromWeight,
+    bool recordWeightEntry = false,
+  }) async {
+    // HEIGHT
+    if (clearHeight) {
+      heightCm = 170.0;
+      hasHeightEntry = false;
+    } else if (newHeightCm != null) {
+      if (!newHeightCm.isFinite ||
+          newHeightCm < 90 ||
+          newHeightCm > 250) {
+        throw ArgumentError('Height must be between 90 and 250 cm.');
+      }
+
+      heightCm = newHeightCm;
+      hasHeightEntry = true;
+    }
+
+    // WEIGHT
+    if (clearWeight) {
+      weightKg = 70.0;
+      hasWeightEntry = false;
+    } else if (newWeightKg != null) {
+      if (!newWeightKg.isFinite ||
+          newWeightKg < 25 ||
+          newWeightKg > 300) {
+        throw ArgumentError('Weight must be between 25 and 300 kg.');
+      }
+
+      weightKg = newWeightKg;
+      hasWeightEntry = true;
+    }
+
+    // TARGET WEIGHT
+    if (clearTargetWeight) {
+      targetWeightKg = null;
+    } else if (newTargetWeightKg != null) {
+      if (!newTargetWeightKg.isFinite ||
+          newTargetWeightKg < 25 ||
+          newTargetWeightKg > 300) {
+        throw ArgumentError('Target weight must be between 25 and 300 kg.');
+      }
+
+      targetWeightKg = newTargetWeightKg;
+    }
+
+    // OTHER PROFILE SETTINGS
+    if (newAge != null) {
+      age = newAge.clamp(10, 110);
+    }
+
+    if (newGender != null) {
+      gender = newGender;
+    }
+
+    if (newActivityLevel != null) {
+      activityLevel = newActivityLevel;
+    }
+
+    if (newAutoWaterFromWeight != null) {
+      autoWaterFromWeight = newAutoWaterFromWeight;
+    }
+
+    // BMI is only meaningful when both measurements exist.
+    final currentBmi = bmi;
+
+    // WEIGHT HISTORY
+    // Do not record placeholder/default weight as a real measurement.
+    if (recordWeightEntry && hasBmiProfile && currentBmi != null) {
+      final today = _today();
+      final now = DateTime.now();
+
+      lastWeightLogAt = now;
+
+      final existingIdx = weightHistory.indexWhere(
+            (entry) => entry['date'] == today,
+      );
+
+      final record = <String, dynamic>{
+        'date': today,
+        'weightKg': double.parse(weightKg.toStringAsFixed(1)),
+        'bmi': double.parse(currentBmi.toStringAsFixed(1)),
+      };
+
+      if (existingIdx >= 0) {
+        weightHistory[existingIdx] = record;
+      } else {
+        weightHistory.add(record);
+      }
+
+      weightHistory.sort(
+            (a, b) => a['date'].toString().compareTo(b['date'].toString()),
+      );
+
+      if (weightHistory.length > 365) {
+        weightHistory.removeRange(0, weightHistory.length - 365);
+      }
+    }
+
+    // AUTOMATIC WATER GOAL
+    // Weight must be genuinely entered before it can influence hydration.
+    if (autoWaterFromWeight && hasWeightEntry) {
+      final bonus = switch (activityLevel) {
+        'light' => 250,
+        'moderate' => 450,
+        'active' => 700,
+        _ => 0,
+      };
+
+      final recommendedMl =
+      ((weightKg * 35).round() + bonus).clamp(1200, 6000);
+
+      goalMl = recommendedMl;
+      goalGlasses = (recommendedMl / glassMl).round().clamp(1, 30);
+
+      await _waterRepository.saveSettings(
+        glassMl: glassMl,
+        goalGlasses: goalGlasses,
+        goalMl: goalMl,
+        unit: waterUnit,
+      );
+    }
+
+    // SAVE HEALTH DATA
+    await _writeAll({
+      'heightCm': '$heightCm',
+      'weightKg': '$weightKg',
+      'hasHeightEntry': '$hasHeightEntry',
+      'hasWeightEntry': '$hasWeightEntry',
+      'targetWeightKg': targetWeightKg?.toString() ?? '',
+      'age': '$age',
+      'gender': gender,
+      'activityLevel': activityLevel,
+      'autoWaterFromWeight': '$autoWaterFromWeight',
+      'weightHistory': jsonEncode(weightHistory),
+      'lastWeightLogAt': lastWeightLogAt?.toIso8601String() ?? '',
+    });
+
+    notifyListeners();
+    await onScheduleDirty?.call();
+  }
+
+  Future<void> markEngagementSent({
+    String? lowStockDate,
+    String? missedSummaryDate,
+  }) async {
+    final updates = <String, String>{};
+    if (lowStockDate != null) {
+      lastLowStockAlertDate = lowStockDate;
+      updates['lastLowStockAlertDate'] = lowStockDate;
+    }
+    if (missedSummaryDate != null) {
+      lastMissedSummaryDate = missedSummaryDate;
+      updates['lastMissedSummaryDate'] = missedSummaryDate;
+    }
+    if (updates.isNotEmpty) {
+      await _writeAll(updates);
+    }
   }
 
   /// Clears only today's hydration and medication completion records.
@@ -464,6 +890,7 @@ class AppStore extends ChangeNotifier {
     final today = _today();
     for (final medicine in medicines) {
       medicine['takenSlots'] = <int>[];
+      medicine['skippedSlots'] = <int>[];
     }
     medicineDoseLogs.removeWhere((log) => log['day'] == today);
     await _medicineRepository.saveDoseState(
@@ -472,6 +899,7 @@ class AppStore extends ChangeNotifier {
     );
     await _write('medicineTakenDay', today);
     notifyListeners();
+    await onScheduleDirty?.call();
   }
 
   /// Removes all locally persisted app data and restores first-run defaults.
@@ -486,19 +914,39 @@ class AppStore extends ChangeNotifier {
     medicineSnoozeMinutes = 10;
     wakeTime = '07:00';
     sleepTime = '22:00';
+    nextMedicineBlockId = 1;
+    heightCm = 170.0;
+    weightKg = 70.0;
+    hasHeightEntry = false;
+    hasWeightEntry = false;
+    targetWeightKg = null;
+    age = 28;
+    gender = 'male';
+    activityLevel = 'moderate';
+    autoWaterFromWeight = false;
+
+    firstLaunchAt = DateTime.now();
+    lastActiveAt = firstLaunchAt;
+    lastWeightLogAt = null;
+    lastLowStockAlertDate = '';
+    lastMissedSummaryDate = '';
     medicines.clear();
     waterEntries.clear();
     waterActivityLogs.clear();
     waterHistory.clear();
     medicineDoseLogs.clear();
     medicineScheduleHistory.clear();
+    weightHistory.clear();
     preferences
       ..['waterReminders'] = true
       ..['medicineReminders'] = true
       ..['sound'] = true
-      ..['vibration'] = false;
+      ..['vibration'] = false
+      ..['healthEngagementReminders'] = true
+      ..['bmiWeeklyCheckIn'] = true;
     _activeWaterDay = _today();
     notifyListeners();
+    await onScheduleDirty?.call();
   }
 
   Future<void> setPreference(String key, bool value) async {
@@ -506,6 +954,7 @@ class AppStore extends ChangeNotifier {
     preferences[key] = value;
     await _write(key, value.toString());
     notifyListeners();
+    await onScheduleDirty?.call();
   }
 
   /// Triggers listeners after an off-route modal finishes closing safely.
@@ -548,7 +997,6 @@ class AppStore extends ChangeNotifier {
 }
 
 /// Riverpod bridge to the application's existing SQLite-backed singleton.
-/// The singleton remains the sole mutable data owner during migration.
 final appStoreProvider = ChangeNotifierProvider<AppStore>(
   (ref) => AppStore.instance,
 );
