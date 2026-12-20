@@ -1,7 +1,7 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
-import 'package:pill_reminder/app.dart';
-import 'package:pill_reminder/data/index.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pill_reminder/app/app.dart';
+import 'package:pill_reminder/core/state/app_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

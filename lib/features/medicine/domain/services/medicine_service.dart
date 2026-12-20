@@ -56,8 +56,10 @@ class MedicineService {
 }
 
 class MedicineDoseMutation {
-  const MedicineDoseMutation(
-      {required this.updatedMedicine, required this.event});
+  const MedicineDoseMutation({
+    required this.updatedMedicine,
+    required this.event,
+  });
   final Map<String, dynamic> updatedMedicine;
   final Map<String, dynamic> event;
 }

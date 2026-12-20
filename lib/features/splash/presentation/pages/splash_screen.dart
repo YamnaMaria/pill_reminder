@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:pill_reminder/core/theme/app_colors.dart';
-import 'package:pill_reminder/core/routing/app_routes.dart';
 import 'package:go_router/go_router.dart';
-
-import 'package:pill_reminder/core/widgets/app_text.dart';
+import 'package:pill_reminder/core/l10n/app_strings.dart';
+import 'package:pill_reminder/core/routing/app_routes.dart';
+import 'package:pill_reminder/core/theme/index.dart';
+import 'package:pill_reminder/core/widgets/index.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -26,10 +26,7 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _scale = Tween<double>(
     begin: .82,
     end: 1,
-  ).animate(CurvedAnimation(
-    parent: _controller,
-    curve: Curves.easeOutBack,
-  ));
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
 
   @override
   void initState() {
@@ -50,51 +47,35 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.canvas,
-        body: Center(
-          child: FadeTransition(
-            opacity: _fade,
-            child: ScaleTransition(
-              scale: _scale,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Image.asset(
-                    'assets/images/icon.png',
-                    width: 112,
-                    height: 112,
-                    fit: BoxFit.contain,
-                  ),
-                  const SizedBox(height: 22),
-                  AppText(
-                    'HydroDose',
-                    style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                          color: AppColors.ink,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: .5,
-                        ),
-                  ),
-                  const SizedBox(height: 7),
-                  AppText(
-                    'Pill & Water Tracker',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.muted,
-                        ),
-                  ),
-                  const SizedBox(height: 28),
-                  SizedBox(
-                    width: 32,
-                    height: 3,
-                    child: LinearProgressIndicator(
-                      backgroundColor: AppColors.blush.withValues(alpha: .35),
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ],
+    backgroundColor: AppColors.canvas,
+    body: Center(
+      child: FadeTransition(
+        opacity: _fade,
+        child: ScaleTransition(
+          scale: _scale,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AppImage('assets/images/icon.png', width: 112, height: 112),
+              const AppGap.vertical(22),
+              AppText.display.ink(AppStrings.appName, letterSpacing: .5),
+              const AppGap.vertical(7),
+              AppText.bodySmall.muted(AppStrings.appSubtitle),
+              const AppGap.vertical(28),
+              SizedBox(
+                width: 32,
+                child: AppProgress.linear(
+                  value: null,
+                  height: 3,
+                  borderRadius: 10,
+                  backgroundColor: AppColors.blush.withValues(alpha: .35),
+                  color: AppColors.primary,
+                ),
               ),
-            ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }

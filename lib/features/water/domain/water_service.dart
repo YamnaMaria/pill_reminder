@@ -13,10 +13,8 @@ class WaterService {
   int totalMillilitres(
     Iterable<Map<String, dynamic>> entries, {
     required int glassSizeMl,
-  }) =>
-      entries.fold<int>(
-        0,
-        (total, entry) =>
-            total + entryMillilitres(entry, glassSizeMl: glassSizeMl),
-      );
+  }) => entries.fold<int>(
+    0,
+    (total, entry) => total + entryMillilitres(entry, glassSizeMl: glassSizeMl),
+  );
 }

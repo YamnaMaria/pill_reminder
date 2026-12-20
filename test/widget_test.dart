@@ -1,17 +1,30 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pill_reminder/app.dart';
+import 'package:pill_reminder/app/app.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  testWidgets('WellnestApp opens splash and navigates to MainShell', (
+      WidgetTester tester,
+      ) async {
     await tester.pumpWidget(const WellnestApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // Verify splash screen renders.
+    expect(find.text('HydroDose'), findsOneWidget);
+    expect(find.text('Pill & Water Tracker'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Advance past the 1500ms splash delay into MainShell.
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Verify all 5 bottom navigation tabs render cleanly.
+    for (final label in ['Today', 'Water', 'Pills', 'Insights', 'You']) {
+      expect(find.text(label), findsOneWidget);
+    }
+
+    // Switch through tabs without throwing.
+    for (final label in ['Water', 'Pills', 'Insights', 'You', 'Today']) {
+      await tester.tap(find.text(label));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(tester.takeException(), isNull);
+    }
   });
 }

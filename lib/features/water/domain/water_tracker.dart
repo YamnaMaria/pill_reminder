@@ -28,12 +28,12 @@ class WaterTracker {
   double get progress => _store.waterProgress;
 
   String formatGlasses(double value) => WaterFormat.number(value, decimals: 1);
-  String formatWaterAmount(double value, {WaterUnit? displayUnit}) {
-    final current = displayUnit ?? unit;
-    return current == WaterUnit.glasses
-        ? WaterFormat.glasses(value)
-        : WaterFormat.milliliters(value);
-  }
+  String formatGlassLabel(double value) => WaterFormat.glasses(value);
+
+  String formatWaterAmount(double value, {WaterUnit? displayUnit}) =>
+      (displayUnit ?? unit) == WaterUnit.glasses
+      ? WaterFormat.glasses(value)
+      : WaterFormat.milliliters(value);
 
   String get consumedText => unit == WaterUnit.glasses
       ? WaterFormat.glasses(glassesConsumed)
@@ -46,7 +46,7 @@ class WaterTracker {
       : WaterFormat.milliliters(dailyGoalMl);
   String get glassSizeText => '1 glass = $glassSizeMl ml';
 
-  /// Add exactly one glass, independent of the selected display unit.
+  /// Adds exactly one glass, independent of the selected display unit.
   void addOneGlass() => _store.addGlasses(1);
   void addGlasses(double quantity) => _store.addGlasses(quantity);
   void addMilliliters(int ml) => _store.addWater(ml);
@@ -72,12 +72,11 @@ class WaterTracker {
     int? goalGlasses,
     int? goalMl,
     bool notify = true,
-  }) =>
-      _store.configureWater(
-        glass: glassSizeMl,
-        goal: goalGlasses,
-        goalMilliliters: goalMl,
-        unit: unit.name,
-        notify: notify,
-      );
+  }) => _store.configureWater(
+    glass: glassSizeMl,
+    goal: goalGlasses,
+    goalMilliliters: goalMl,
+    unit: unit.name,
+    notify: notify,
+  );
 }

@@ -16,6 +16,9 @@ abstract final class AppColors {
   static const white = Color(0xFFFFFFFF);
   static const success = Color(0xFF279B83);
   static const danger = Color(0xFFD95768);
+  static const dangerTint = Color(0xFFFFE9ED);
+  static const warm = Color(0xFFCB9145);
+  static const warmTint = Color(0xFFFFF2DF);
   static const transparent = Color(0x00000000);
   static const white24 = Color(0x3DFFFFFF);
   static const white60 = Color(0x99FFFFFF);

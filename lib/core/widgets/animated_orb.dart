@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:pill_reminder/core/theme/app_colors.dart';
 
@@ -6,11 +7,7 @@ class AnimatedOrb extends StatefulWidget {
   final double size;
   final double progress;
 
-  const AnimatedOrb({
-    super.key,
-    this.size = 184,
-    required this.progress,
-  });
+  const AnimatedOrb({super.key, this.size = 184, required this.progress});
 
   @override
   State<AnimatedOrb> createState() => _AnimatedOrbState();
@@ -33,27 +30,25 @@ class _AnimatedOrbState extends State<AnimatedOrb>
   Widget build(BuildContext context) {
     final target = widget.progress.clamp(0.0, 1.0);
 
-    return SizedBox(
-      width: widget.size,
-      height: widget.size,
-      child: AnimatedBuilder(
-        animation: controller,
-        builder: (context, child) {
-          return TweenAnimationBuilder<double>(
-            tween: Tween<double>(end: target),
-            duration: const Duration(milliseconds: 1100),
-            curve: Curves.easeInOutCubic,
-            builder: (context, animatedProgress, child) {
-              return CustomPaint(
-                size: Size(widget.size, widget.size),
-                painter: _GlassPainter(
-                  progress: animatedProgress,
-                  phase: controller.value * math.pi * 2,
-                ),
-              );
-            },
-          );
-        },
+    return RepaintBoundary(
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: target),
+          duration: const Duration(milliseconds: 1100),
+          curve: Curves.easeInOutCubic,
+          builder: (context, animatedProgress, _) => AnimatedBuilder(
+            animation: controller,
+            builder: (context, _) => CustomPaint(
+              size: Size(widget.size, widget.size),
+              painter: _GlassPainter(
+                progress: animatedProgress,
+                phase: controller.value * math.pi * 2,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -63,10 +58,7 @@ class _GlassPainter extends CustomPainter {
   final double progress;
   final double phase;
 
-  _GlassPainter({
-    required this.progress,
-    required this.phase,
-  });
+  _GlassPainter({required this.progress, required this.phase});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -79,18 +71,16 @@ class _GlassPainter extends CustomPainter {
       Offset(cx, cy),
       s * .48,
       Paint()
-        ..shader = const RadialGradient(
-          colors: [
-            AppColors.toneffdad5ff,
-            AppColors.toneffb8dfff,
-            AppColors.toneffb7f4f1,
-          ],
-        ).createShader(
-          Rect.fromCircle(
-            center: Offset(cx, cy),
-            radius: s * .48,
-          ),
-        ),
+        ..shader =
+            const RadialGradient(
+              colors: [
+                AppColors.toneffdad5ff,
+                AppColors.toneffb8dfff,
+                AppColors.toneffb7f4f1,
+              ],
+            ).createShader(
+              Rect.fromCircle(center: Offset(cx, cy), radius: s * .48),
+            ),
     );
 
     canvas.drawCircle(
@@ -131,23 +121,19 @@ class _GlassPainter extends CustomPainter {
     canvas.drawPath(
       glass,
       Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.tone66ffffff,
-            AppColors.tone22d6f8ff,
-            AppColors.tone557fceff,
-            AppColors.tone33ffffff,
-          ],
-        ).createShader(
-          Rect.fromLTWH(
-            cx - halfTop,
-            top,
-            halfTop * 2,
-            bottom - top,
-          ),
-        ),
+        ..shader =
+            const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.tone66ffffff,
+                AppColors.tone22d6f8ff,
+                AppColors.tone557fceff,
+                AppColors.tone33ffffff,
+              ],
+            ).createShader(
+              Rect.fromLTWH(cx - halfTop, top, halfTop * 2, bottom - top),
+            ),
     );
 
     // Clip liquid to the glass
@@ -161,7 +147,8 @@ class _GlassPainter extends CustomPainter {
       final wave = Path()..moveTo(cx - s * .28, waterY);
 
       for (double x = -s * .28; x <= s * .28; x += 2) {
-        final y = waterY +
+        final y =
+            waterY +
             math.sin((x / s * 13) + phase) * s * .012 +
             math.sin((x / s * 7) - phase * .7) * s * .008;
 
@@ -176,23 +163,24 @@ class _GlassPainter extends CustomPainter {
       canvas.drawPath(
         wave,
         Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              AppColors.toneffb8f9ff,
-              AppColors.toneff59ddf1,
-              AppColors.waterDeep,
-              AppColors.toneff7656e9,
-            ],
-          ).createShader(
-            Rect.fromLTWH(
-              cx - halfTop,
-              waterY,
-              halfTop * 2,
-              bottom - waterY + 10,
-            ),
-          ),
+          ..shader =
+              const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  AppColors.toneffb8f9ff,
+                  AppColors.toneff59ddf1,
+                  AppColors.waterDeep,
+                  AppColors.toneff7656e9,
+                ],
+              ).createShader(
+                Rect.fromLTWH(
+                  cx - halfTop,
+                  waterY,
+                  halfTop * 2,
+                  bottom - waterY + 10,
+                ),
+              ),
       );
 
       // Subtle luminous water surface
@@ -247,23 +235,19 @@ class _GlassPainter extends CustomPainter {
     canvas.drawPath(
       glass,
       Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.white,
-            AppColors.toneaa9b9bff,
-            AppColors.toneccffffff,
-            AppColors.toneaa6de6f1,
-          ],
-        ).createShader(
-          Rect.fromLTWH(
-            cx - halfTop,
-            top,
-            halfTop * 2,
-            bottom - top,
-          ),
-        )
+        ..shader =
+            const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.white,
+                AppColors.toneaa9b9bff,
+                AppColors.toneccffffff,
+                AppColors.toneaa6de6f1,
+              ],
+            ).createShader(
+              Rect.fromLTWH(cx - halfTop, top, halfTop * 2, bottom - top),
+            )
         ..style = PaintingStyle.stroke
         ..strokeWidth = s * .018
         ..strokeJoin = StrokeJoin.round,

@@ -1,14 +1,23 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/index.dart';
 
+import '../theme/index.dart';
 import 'app_text.dart';
 
 class AppBadge extends StatelessWidget {
-  const AppBadge(
-      {required this.label,
-      super.key,
-      this.color = AppColors.primary,
-      this.backgroundColor});
+  const AppBadge({
+    required this.label,
+    super.key,
+    this.color = AppColors.primary,
+    this.backgroundColor,
+    this.radius = AppRadius.pill,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: AppSpacing.xs,
+    ),
+    this.fontSize = 10,
+    this.fontWeight = FontWeight.w700,
+  });
+
   factory AppBadge.success(String label, {Key? key}) =>
       AppBadge(key: key, label: label, color: AppColors.success);
   factory AppBadge.warning(String label, {Key? key}) =>
@@ -21,19 +30,25 @@ class AppBadge extends StatelessWidget {
   final String label;
   final Color color;
   final Color? backgroundColor;
+  final double radius;
+  final EdgeInsetsGeometry padding;
+  final double fontSize;
+  final FontWeight fontWeight;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: backgroundColor ?? color.withValues(alpha: .10),
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-          child: AppText(label,
-              style: AppTypography.caption.copyWith(
-                  color: color, fontSize: 10, fontWeight: FontWeight.w700)),
-        ),
-      );
+    decoration: BoxDecoration(
+      color: backgroundColor ?? color.withValues(alpha: .10),
+      borderRadius: BorderRadius.circular(radius),
+    ),
+    child: Padding(
+      padding: padding,
+      child: AppText.caption(
+        label,
+        color: color,
+        size: fontSize,
+        weight: fontWeight,
+      ),
+    ),
+  );
 }

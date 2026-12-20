@@ -1,18 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:pill_reminder/core/theme/app_gradients.dart';
-import 'package:pill_reminder/core/theme/app_colors.dart';
+import 'package:pill_reminder/core/theme/index.dart';
+import 'package:pill_reminder/core/widgets/index.dart';
 
-import 'package:pill_reminder/features/medicine/domain/models/medicine_entry.dart';
-
-import 'package:pill_reminder/core/widgets/app_text.dart';
+import '../../domain/models/medicine_entry.dart';
 
 class AddMedicineScreen extends StatefulWidget {
+  const AddMedicineScreen({super.key, this.existingMedicine});
   final MedicineEntry? existingMedicine;
-
-  const AddMedicineScreen({
-    super.key,
-    this.existingMedicine,
-  });
 
   @override
   State<AddMedicineScreen> createState() => _AddMedicineScreenState();
@@ -20,26 +14,33 @@ class AddMedicineScreen extends StatefulWidget {
 
 class _AddMedicineScreenState extends State<AddMedicineScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _scrollController = ScrollController();
+
+  final _nameKey = GlobalKey();
+  final _dosageKey = GlobalKey();
+  final _typeKey = GlobalKey();
+  final _frequencyKey = GlobalKey();
+  final _timesKey = GlobalKey();
+  final _stockKey = GlobalKey();
 
   late final TextEditingController _nameController;
   late final TextEditingController _dosageController;
   late final TextEditingController _stockController;
 
+  final _nameFocusNode = FocusNode();
+  final _dosageFocusNode = FocusNode();
+  final _stockFocusNode = FocusNode();
+
   late String _selectedType;
   late String _selectedFrequency;
   late List<TimeOfDay> _times;
 
-  final List<_MedicineType> _types = const [
-    _MedicineType('Tablet', Icons.medication_rounded, AppColors.medicineAccent),
-    _MedicineType('Capsule', Icons.vaccines_rounded, AppColors.blue),
-    _MedicineType('Syrup', Icons.local_drink_rounded, AppColors.teal),
-    _MedicineType('Drops', Icons.water_drop_rounded, AppColors.cyan),
-    _MedicineType('Injection', Icons.colorize_rounded, AppColors.rose),
-    _MedicineType(
-        'Other', Icons.medical_services_rounded, AppColors.lavenderMuted),
-  ];
+  String? _typeError;
+  String? _frequencyError;
+  String? _timesError;
+  bool _showHelp = false;
 
-  final List<String> _frequencies = const [
+  static const _frequencies = [
     'Once daily',
     'Twice daily',
     'Three times daily',
@@ -50,20 +51,15 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   @override
   void initState() {
     super.initState();
-
     final medicine = widget.existingMedicine;
-
     _nameController = TextEditingController(text: medicine?.name ?? '');
     _dosageController = TextEditingController(text: medicine?.dosage ?? '');
     _stockController = TextEditingController(
       text: medicine?.stock?.toString() ?? '',
     );
-
-    _selectedType = medicine?.type ?? 'Tablet';
-    _selectedFrequency = medicine?.frequency ?? 'Once daily';
-    _times = medicine != null
-        ? List<TimeOfDay>.from(medicine.times)
-        : _defaultTimes(_selectedFrequency);
+    _selectedType = medicine?.type ?? '';
+    _selectedFrequency = medicine?.frequency ?? '';
+    _times = medicine != null ? List<TimeOfDay>.from(medicine.times) : [];
   }
 
   @override
@@ -71,107 +67,120 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     _nameController.dispose();
     _dosageController.dispose();
     _stockController.dispose();
+    _nameFocusNode.dispose();
+    _dosageFocusNode.dispose();
+    _stockFocusNode.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  List<TimeOfDay> _defaultTimes(String frequency) {
-    switch (frequency) {
-      case 'Once daily':
-        return const [TimeOfDay(hour: 8, minute: 0)];
-
-      case 'Twice daily':
-        return const [
-          TimeOfDay(hour: 8, minute: 0),
-          TimeOfDay(hour: 20, minute: 0),
-        ];
-
-      case 'Three times daily':
-        return const [
-          TimeOfDay(hour: 8, minute: 0),
-          TimeOfDay(hour: 14, minute: 0),
-          TimeOfDay(hour: 20, minute: 0),
-        ];
-
-      case 'Every 8 hours':
-        return const [
-          TimeOfDay(hour: 8, minute: 0),
-          TimeOfDay(hour: 16, minute: 0),
-          TimeOfDay(hour: 0, minute: 0),
-        ];
-
-      case 'As needed':
-        return [];
-
-      default:
-        return [];
-    }
-  }
-
-  void _changeFrequency(String frequency) {
-    setState(() {
-      _selectedFrequency = frequency;
-      _times = _defaultTimes(frequency);
-    });
-  }
+  List<TimeOfDay> _defaultTimes(String frequency) => switch (frequency) {
+    'Once daily' => const [TimeOfDay(hour: 8, minute: 0)],
+    'Twice daily' => const [
+      TimeOfDay(hour: 8, minute: 0),
+      TimeOfDay(hour: 20, minute: 0),
+    ],
+    'Three times daily' => const [
+      TimeOfDay(hour: 8, minute: 0),
+      TimeOfDay(hour: 14, minute: 0),
+      TimeOfDay(hour: 20, minute: 0),
+    ],
+    'Every 8 hours' => const [
+      TimeOfDay(hour: 8, minute: 0),
+      TimeOfDay(hour: 16, minute: 0),
+      TimeOfDay(hour: 0, minute: 0),
+    ],
+    _ => [],
+  };
 
   Future<void> _selectTime(int index) async {
     final selected = await showTimePicker(
       context: context,
       initialTime: _times[index],
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: AppColors.primary,
-              onPrimary: AppColors.white,
-              surface: AppColors.surface,
-              onSurface: AppColors.ink,
-            ),
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.light(
+            primary: AppColors.primary,
+            onPrimary: AppColors.white,
+            surface: AppColors.surface,
+            onSurface: AppColors.ink,
           ),
-          child: child!,
-        );
-      },
+        ),
+        child: child!,
+      ),
     );
-
-    if (selected != null) {
-      setState(() {
-        final updatedTimes = List<TimeOfDay>.of(_times);
-        updatedTimes[index] = selected;
-        _times = updatedTimes;
-      });
-    }
+    if (!mounted || selected == null) return;
+    setState(() {
+      _times = List<TimeOfDay>.of(_times)..[index] = selected;
+      _timesError = null;
+    });
   }
 
-  void _saveMedicine() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _scrollTo(GlobalKey key, {FocusNode? focusNode}) async {
+    final targetContext = key.currentContext;
+    if (targetContext == null) return;
+    await Scrollable.ensureVisible(
+      targetContext,
+      duration: AppAnimations.emphasis,
+      curve: Curves.easeInOut,
+      alignment: 0.2,
+    );
+    if (mounted) focusNode?.requestFocus();
+  }
+
+  Future<void> _validateAndSave() async {
+    FocusScope.of(context).unfocus();
+    final formIsValid = _formKey.currentState?.validate() ?? false;
+
+    setState(() {
+      _typeError = _selectedType.isEmpty
+          ? 'Please select a medicine type'
+          : null;
+      _frequencyError = _selectedFrequency.isEmpty
+          ? 'Please choose how often you take this medicine'
+          : null;
+      _timesError =
+          _selectedFrequency.isNotEmpty &&
+              _selectedFrequency != 'As needed' &&
+              _times.isEmpty
+          ? 'Please add at least one reminder time'
+          : null;
+    });
+
+    if (_nameController.text.trim().isEmpty) {
+      return _scrollTo(_nameKey, focusNode: _nameFocusNode);
+    }
+    if (_dosageController.text.trim().isEmpty) {
+      return _scrollTo(_dosageKey, focusNode: _dosageFocusNode);
+    }
+    if (_typeError != null) return _scrollTo(_typeKey);
+    if (_frequencyError != null) return _scrollTo(_frequencyKey);
+    if (_timesError != null) return _scrollTo(_timesKey);
+    if (!formIsValid) return _scrollTo(_stockKey, focusNode: _stockFocusNode);
 
     final stockText = _stockController.text.trim();
-    final parsedStock = stockText.isEmpty ? null : int.tryParse(stockText);
-
-    final oldMedicine = widget.existingMedicine;
-
-    // Keep taken statuses only when the reminder times are unchanged.
-    final sameSchedule = oldMedicine != null &&
-        oldMedicine.times.length == _times.length &&
+    final old = widget.existingMedicine;
+    final sameSchedule =
+        old != null &&
+        old.times.length == _times.length &&
         List.generate(
           _times.length,
           (i) =>
-              oldMedicine.times[i].hour == _times[i].hour &&
-              oldMedicine.times[i].minute == _times[i].minute,
+              old.times[i].hour == _times[i].hour &&
+              old.times[i].minute == _times[i].minute,
         ).every((same) => same);
 
     final result = MedicineEntry(
-      id: oldMedicine?.id,
+      id: old?.id,
       name: _nameController.text.trim(),
       dosage: _dosageController.text.trim(),
       type: _selectedType,
       frequency: _selectedFrequency,
       times: _times,
-      stock: parsedStock,
-      takenSlots: sameSchedule ? oldMedicine.takenSlots : {},
+      stock: stockText.isEmpty ? null : int.tryParse(stockText),
+      takenSlots: sameSchedule ? old.takenSlots : {},
     );
-
-    Navigator.pop(context, result);
+    if (mounted) Navigator.pop(context, result);
   }
 
   @override
@@ -181,268 +190,113 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.canvas,
-        surfaceTintColor: AppColors.transparent,
-        elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
           onPressed: () => Navigator.pop(context),
         ),
-        title: AppText(
+        title: AppText.title.ink(
           isEditing ? 'Edit medicine' : 'Add medicine',
-          style: TextStyle(
-            color: AppColors.ink,
-            fontWeight: FontWeight.w800,
-            fontSize: 20,
-          ),
+          size: 20,
         ),
       ),
       body: SafeArea(
         child: Form(
           key: _formKey,
           child: ListView(
+            controller: _scrollController,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
             children: [
-              _introCard(isEditing),
-              const SizedBox(height: 24),
-              _sectionTitle('Medicine details', 'Enter the basic information'),
-              const SizedBox(height: 14),
-              _fieldLabel('Medicine name'),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _nameController,
-                textCapitalization: TextCapitalization.words,
-                decoration: _inputDecoration(
+              _IntroCard(isEditing: isEditing),
+              const AppGap.md(),
+              _buildHelpCard(),
+              const AppGap.xxl(),
+              const AppSectionHeader.form(
+                'Medicine details',
+                subtitle: 'Enter the basic information',
+              ),
+              const AppGap.vertical(14),
+              Container(
+                key: _nameKey,
+                child: AppTextField(
+                  label: 'Medicine name',
                   hint: 'e.g. Vitamin D3',
-                  icon: Icons.medication_outlined,
+                  prefixIcon: Icons.medication_outlined,
+                  controller: _nameController,
+                  focusNode: _nameFocusNode,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => _dosageFocusNode.requestFocus(),
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Please enter the medicine name'
+                      : null,
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter the medicine name';
-                  }
-                  return null;
-                },
               ),
-              const SizedBox(height: 18),
-              _fieldLabel('Dosage'),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _dosageController,
-                decoration: _inputDecoration(
-                  hint: 'e.g. 500 mg, 1 tablet',
-                  icon: Icons.scale_outlined,
+              const AppGap.vertical(18),
+              Container(
+                key: _dosageKey,
+                child: AppTextField(
+                  label: 'Amount per dose',
+                  helper: 'How much do you take each time?',
+                  hint: 'e.g. 1 tablet',
+                  prefixIcon: Icons.scale_outlined,
+                  controller: _dosageController,
+                  focusNode: _dosageFocusNode,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => FocusScope.of(context).unfocus(),
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Please enter the amount per dose'
+                      : null,
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter the dosage';
-                  }
-                  return null;
-                },
               ),
-              const SizedBox(height: 24),
-              _sectionTitle('Medicine type', 'Choose the closest match'),
-              const SizedBox(height: 14),
-              SizedBox(
-                height: 105,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _types.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (context, index) {
-                    final type = _types[index];
-                    final selected = _selectedType == type.name;
-
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() => _selectedType = type.name);
+              const AppGap.vertical(26),
+              _buildTypeSelector(),
+              const AppGap.vertical(26),
+              _buildFrequencySelector(),
+              const AppGap.xl(),
+              _buildReminderTimes(),
+              const AppGap.xxl(),
+              Container(
+                key: _stockKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const AppSectionHeader.form(
+                      'Medicine stock',
+                      subtitle: 'Optional',
+                    ),
+                    const AppGap.vertical(5),
+                    AppText.helper.muted(
+                      'Track how many units you currently have.',
+                      height: 1.4,
+                    ),
+                    const AppGap.md(),
+                    AppTextField.number(
+                      controller: _stockController,
+                      focusNode: _stockFocusNode,
+                      hint: 'e.g. 30',
+                      prefixIcon: Icons.inventory_2_outlined,
+                      textInputAction: TextInputAction.done,
+                      labelSpacing: 12,
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return null;
+                        final number = int.tryParse(v.trim());
+                        return number == null || number < 0
+                            ? 'Enter a valid whole number'
+                            : null;
                       },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: 88,
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: selected ? AppColors.blush : AppColors.surface,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color:
-                                selected ? AppColors.primary : AppColors.line,
-                            width: selected ? 1.6 : 1,
-                          ),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(type.icon, color: type.color, size: 27),
-                            const SizedBox(height: 9),
-                            AppText(
-                              type.name,
-                              style: TextStyle(
-                                color: AppColors.ink,
-                                fontSize: 11,
-                                fontWeight: selected
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 26),
-              _sectionTitle('Reminder schedule', 'How often do you take it?'),
-              const SizedBox(height: 13),
-              Wrap(
-                spacing: 8,
-                runSpacing: 9,
-                children: _frequencies.map((frequency) {
-                  final selected = _selectedFrequency == frequency;
-
-                  return ChoiceChip(
-                    label: AppText(frequency),
-                    selected: selected,
-                    onSelected: (_) => _changeFrequency(frequency),
-                    selectedColor: AppColors.blush,
-                    backgroundColor: AppColors.surface,
-                    side: BorderSide(
-                      color: selected ? AppColors.primary : AppColors.line,
-                    ),
-                    labelStyle: TextStyle(
-                      color: AppColors.ink,
-                      fontSize: 12,
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    ),
-                    showCheckmark: false,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 8,
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 20),
-              if (_times.isNotEmpty) ...[
-                _fieldLabel('Reminder times'),
-                const SizedBox(height: 10),
-                ...List.generate(_times.length, (index) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => _selectTime(index),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 15,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.line),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.access_time_rounded,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: AppText(
-                                'Reminder ${index + 1} · Tap to edit',
-                                style: TextStyle(
-                                  color: AppColors.ink,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            AppText(
-                              _times[index].format(context),
-                              style: TextStyle(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              Icons.edit_rounded,
-                              color: AppColors.muted,
-                              size: 17,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ] else
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.blush,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.info_outline_rounded,
-                          color: AppColors.primary),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: AppText(
-                          'As-needed medicines do not have fixed reminder times.',
-                          style: TextStyle(
-                            color: AppColors.ink,
-                            fontSize: 12,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 24),
-              _sectionTitle('Medicine stock', 'Optional'),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _stockController,
-                keyboardType: TextInputType.number,
-                decoration: _inputDecoration(
-                  hint: 'e.g. 30 tablets',
-                  icon: Icons.inventory_2_outlined,
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) return null;
-                  final number = int.tryParse(value.trim());
-                  if (number == null || number < 0) {
-                    return 'Enter a valid stock quantity';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 28),
-              SizedBox(
+              const AppGap.vertical(28),
+              AppButton.primary(
+                isEditing ? 'Save changes' : 'Add medicine',
                 height: 56,
-                child: ElevatedButton(
-                  onPressed: _saveMedicine,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: AppColors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(17),
-                    ),
-                  ),
-                  child: AppText(
-                    isEditing ? 'Save changes' : 'Add medicine',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
+                radius: 17,
+                fontSize: 15,
+                onPressed: _validateAndSave,
               ),
             ],
           ),
@@ -451,120 +305,270 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     );
   }
 
-  Widget _introCard(bool isEditing) {
-    return Container(
-      padding: const EdgeInsets.all(19),
-      decoration: BoxDecoration(
-        gradient: AppGradients.medicineHero,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
-        children: [
-          Container(
-            height: 48,
-            width: 48,
-            decoration: BoxDecoration(
-              color: AppColors.white.withValues(alpha: .16),
-              borderRadius: BorderRadius.circular(15),
+  Widget _buildTypeSelector() => Container(
+    key: _typeKey,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const AppSectionHeader.form(
+          'Medicine type',
+          subtitle: 'Choose the closest match',
+        ),
+        const AppGap.vertical(14),
+        SizedBox(
+          height: 105,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: MedicineTypeSpec.all.length,
+            separatorBuilder: (_, __) => const AppGap.horizontal(10),
+            itemBuilder: (_, index) {
+              final type = MedicineTypeSpec.all[index];
+              final selected = _selectedType == type.name;
+              return GestureDetector(
+                onTap: () => setState(() {
+                  _selectedType = type.name;
+                  _typeError = null;
+                }),
+                child: AnimatedContainer(
+                  duration: AppAnimations.quick,
+                  width: 88,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: selected ? AppColors.blush : AppColors.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: selected ? AppColors.primary : AppColors.line,
+                      width: selected ? 1.6 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(type.icon, color: type.color, size: 27),
+                      const AppGap.vertical(9),
+                      AppText.label.ink(
+                        type.name,
+                        weight: selected ? FontWeight.w800 : FontWeight.w600,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (_typeError != null) ...[
+          const AppGap.sm(),
+          AppText.bodySmall.danger.semiBold(_typeError!),
+        ],
+      ],
+    ),
+  );
+
+  Widget _buildFrequencySelector() => Container(
+    key: _frequencyKey,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const AppSectionHeader.form(
+          'Reminder schedule',
+          subtitle: 'Choose the frequency prescribed for you',
+        ),
+        const AppGap.vertical(13),
+        Wrap(
+          spacing: 8,
+          runSpacing: 9,
+          children: _frequencies.map((frequency) {
+            return AppChip(
+              label: frequency,
+              selected: _selectedFrequency == frequency,
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
+              onSelected: (_) => setState(() {
+                _selectedFrequency = frequency;
+                _times = _defaultTimes(frequency);
+                _frequencyError = null;
+                _timesError = null;
+              }),
+            );
+          }).toList(),
+        ),
+        if (_frequencyError != null) ...[
+          const AppGap.sm(),
+          AppText.bodySmall.danger.semiBold(_frequencyError!),
+        ],
+      ],
+    ),
+  );
+
+  Widget _buildReminderTimes() => Container(
+    key: _timesKey,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_times.isNotEmpty) ...[
+          AppText.body.ink.w700('Reminder times', size: 13),
+          const AppGap.vertical(5),
+          AppText.helper.muted(
+            'Suggested times. Adjust them according to your prescription.',
+            height: 1.4,
+          ),
+          const AppGap.vertical(10),
+          for (var i = 0; i < _times.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard.soft(
+                radius: 16,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 15,
+                ),
+                onTap: () => _selectTime(i),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.access_time_rounded,
+                      color: AppColors.primary,
+                    ),
+                    const AppGap.horizontal(12),
+                    Expanded(child: AppText.body.ink.w700('Reminder ${i + 1}')),
+                    AppText.subtitle.primary.bold(
+                      _times[i].format(context),
+                      size: 15,
+                    ),
+                    const AppGap.horizontal(8),
+                    const Icon(
+                      Icons.edit_rounded,
+                      color: AppColors.muted,
+                      size: 17,
+                    ),
+                  ],
+                ),
+              ),
             ),
-            child: const Icon(
-              Icons.medication_rounded,
-              color: AppColors.white,
-              size: 26,
+        ] else if (_selectedFrequency == 'As needed')
+          _infoCard('As-needed medicines do not have fixed reminder times.')
+        else if (_selectedFrequency.isNotEmpty)
+          _infoCard('Select a reminder frequency to create reminder times.'),
+        if (_timesError != null) ...[
+          const AppGap.xs(),
+          AppText.bodySmall.danger.semiBold(_timesError!),
+        ],
+      ],
+    ),
+  );
+
+  Widget _infoCard(String message) => AppCard.tinted(
+    child: Row(
+      children: [
+        const Icon(Icons.info_outline_rounded, color: AppColors.primary),
+        const AppGap.horizontal(10),
+        Expanded(child: AppText.bodySmall.ink(message, height: 1.4)),
+      ],
+    ),
+  );
+
+  Widget _buildHelpCard() => AppCard.soft(
+    padding: EdgeInsets.zero,
+    radius: 16,
+    child: Column(
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => setState(() => _showHelp = !_showHelp),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.help_outline_rounded,
+                  color: AppColors.primary,
+                  size: 20,
+                ),
+                const AppGap.horizontal(10),
+                Expanded(
+                  child: AppText.bodySmall.ink.w700(
+                    'Need help adding a medicine?',
+                  ),
+                ),
+                Icon(
+                  _showHelp
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  color: AppColors.muted,
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: AppText(
-              isEditing
-                  ? 'Update your medicine details and schedule.'
-                  : 'Add your medicine and create a simple reminder schedule.',
-              style: const TextStyle(
-                color: AppColors.white,
-                fontWeight: FontWeight.w600,
-                height: 1.4,
-                fontSize: 13,
-              ),
+        ),
+        if (_showHelp) ...[
+          const AppDivider(),
+          const Padding(
+            padding: EdgeInsets.all(15),
+            child: Column(
+              children: [
+                _HelpStep(1, 'Enter the medicine name from its packaging.'),
+                _HelpStep(2, 'Enter how much you take each time.'),
+                _HelpStep(3, 'Choose its type and prescribed frequency.'),
+                _HelpStep(4, 'Review and adjust the reminder times.'),
+              ],
             ),
           ),
         ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
+}
 
-  Widget _sectionTitle(String title, String subtitle) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+class _IntroCard extends StatelessWidget {
+  const _IntroCard({required this.isEditing});
+  final bool isEditing;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    padding: const EdgeInsets.all(19),
+    radius: 22,
+    gradient: AppGradients.medicineHero,
+    shadow: null,
+    child: Row(
       children: [
-        AppText(
-          title,
-          style: TextStyle(
-            color: AppColors.ink,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-          ),
+        AppIcon.box(
+          Icons.medication_rounded,
+          boxSize: 48,
+          size: 26,
+          color: AppColors.white,
+          background: AppColors.white.withValues(alpha: .16),
+          radius: 15,
         ),
-        const SizedBox(height: 4),
-        AppText(
-          subtitle,
-          style: TextStyle(
-            color: AppColors.muted,
-            fontSize: 12,
+        const AppGap.horizontal(14),
+        Expanded(
+          child: AppText.body.white.semiBold(
+            isEditing
+                ? 'Update your medicine details and schedule.'
+                : 'Add your medicine and create a simple reminder schedule.',
+            size: 13,
+            height: 1.4,
           ),
         ),
       ],
-    );
-  }
-
-  Widget _fieldLabel(String label) {
-    return AppText(
-      label,
-      style: TextStyle(
-        color: AppColors.ink,
-        fontWeight: FontWeight.w700,
-        fontSize: 13,
-      ),
-    );
-  }
-
-  InputDecoration _inputDecoration({
-    required String hint,
-    required IconData icon,
-  }) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(color: AppColors.muted, fontSize: 13),
-      prefixIcon: Icon(icon, color: AppColors.muted, size: 20),
-      filled: true,
-      fillColor: AppColors.surface,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 17,
-      ),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: AppColors.line),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: AppColors.line),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: AppColors.primary, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.danger),
-      ),
-    );
-  }
+    ),
+  );
 }
 
-class _MedicineType {
-  final String name;
-  final IconData icon;
-  final Color color;
+class _HelpStep extends StatelessWidget {
+  const _HelpStep(this.number, this.text);
+  final int number;
+  final String text;
 
-  const _MedicineType(this.name, this.icon, this.color);
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppNumberBadge(number),
+        const AppGap.horizontal(10),
+        Expanded(child: AppText.bodySmall.ink(text, height: 1.4)),
+      ],
+    ),
+  );
 }
