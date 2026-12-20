@@ -31,7 +31,8 @@ class AppProgressBar extends StatelessWidget {
                 child: FractionallySizedBox(
                   widthFactor: value.clamp(0.0, 1.0).toDouble(),
                   heightFactor: 1,
-                  child: DecoratedBox(decoration: BoxDecoration(gradient: gradient)),
+                  child: DecoratedBox(
+                      decoration: BoxDecoration(gradient: gradient)),
                 ),
               ),
             ],

@@ -44,19 +44,20 @@ class MedicineService {
         .toSet();
     if (!takenSlots.remove(slotIndex)) return null;
     final sortedSlots = takenSlots.toList()..sort();
-    return Map<String, dynamic>.from(medicine)
-      ..['takenSlots'] = sortedSlots;
+    return Map<String, dynamic>.from(medicine)..['takenSlots'] = sortedSlots;
   }
 
   int scheduledDoseCount(Iterable<Map<String, dynamic>> medicines) =>
       medicines.fold<int>(
         0,
-        (total, medicine) => total + ((medicine['times'] as List?)?.length ?? 0),
+        (total, medicine) =>
+            total + ((medicine['times'] as List?)?.length ?? 0),
       );
 }
 
 class MedicineDoseMutation {
-  const MedicineDoseMutation({required this.updatedMedicine, required this.event});
+  const MedicineDoseMutation(
+      {required this.updatedMedicine, required this.event});
   final Map<String, dynamic> updatedMedicine;
   final Map<String, dynamic> event;
 }

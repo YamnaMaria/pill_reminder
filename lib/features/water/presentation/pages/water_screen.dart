@@ -1,5 +1,3 @@
-
-
 import 'package:flutter/material.dart';
 import 'package:pill_reminder/core/l10n/app_strings.dart';
 import 'package:pill_reminder/core/theme/app_gradients.dart';
@@ -10,6 +8,8 @@ import 'package:pill_reminder/core/state/app_store.dart';
 import 'package:pill_reminder/core/widgets/luxe_card.dart';
 import 'package:pill_reminder/core/widgets/animated_orb.dart';
 import 'package:pill_reminder/core/widgets/section_title.dart';
+
+import 'package:pill_reminder/core/widgets/app_text.dart';
 
 class WaterScreen extends StatefulWidget {
   const WaterScreen({super.key});
@@ -80,17 +80,18 @@ class _WaterScreenState extends State<WaterScreen> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Undo last water intake?'),
-        content: Text('Remove the most recent intake ($amount ml) from today?'),
+        title: const AppText('Undo last water intake?'),
+        content:
+            AppText('Remove the most recent intake ($amount ml) from today?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Keep it'),
+            child: const AppText('Keep it'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-            child: const Text('Undo intake'),
+            child: const AppText('Undo intake'),
           ),
         ],
       ),
@@ -105,19 +106,19 @@ class _WaterScreenState extends State<WaterScreen> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Reset today’s water?'),
-        content: const Text(
+        title: const AppText('Reset today’s water?'),
+        content: const AppText(
           'This will clear today’s total and all water entries. This action cannot be undone.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text(AppStrings.cancel),
+            child: const AppText(AppStrings.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-            child: const Text('Reset today'),
+            child: const AppText('Reset today'),
           ),
         ],
       ),
@@ -138,12 +139,12 @@ class _WaterScreenState extends State<WaterScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 120),
       children: [
-        Text(
+        AppText(
           'The art of\nstaying hydrated.',
           style: Theme.of(context).textTheme.headlineLarge,
         ),
         const SizedBox(height: 7),
-        const Text(
+        const AppText(
           'A mindful moment, one sip at a time.',
           style: TextStyle(
             color: AppColors.muted,
@@ -152,12 +153,11 @@ class _WaterScreenState extends State<WaterScreen> {
           ),
         ),
         const SizedBox(height: 24),
-
         LuxeCard(
           gradient: AppGradients.waterHero,
           child: Column(
             children: [
-              const Text(
+              const AppText(
                 'TODAY’S FLOW',
                 style: TextStyle(
                   letterSpacing: 2,
@@ -173,7 +173,7 @@ class _WaterScreenState extends State<WaterScreen> {
                 progress: p,
               ),
               const SizedBox(height: 15),
-              Text(
+              AppText(
                 waterTracker.consumedText,
                 style: const TextStyle(
                   fontSize: 30,
@@ -181,7 +181,7 @@ class _WaterScreenState extends State<WaterScreen> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              Text(
+              AppText(
                 'of ${waterTracker.goalText} intention',
                 style: const TextStyle(
                   color: AppColors.muted,
@@ -204,7 +204,7 @@ class _WaterScreenState extends State<WaterScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Text(
+                  AppText(
                     '${(p * 100).round()}%',
                     style: const TextStyle(
                       color: AppColors.primary,
@@ -215,7 +215,7 @@ class _WaterScreenState extends State<WaterScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(
+              AppText(
                 '${waterTracker.remainingText} to go — you’re doing beautifully.',
                 style: const TextStyle(
                   color: AppColors.muted,
@@ -226,9 +226,7 @@ class _WaterScreenState extends State<WaterScreen> {
             ],
           ),
         ),
-
         const SizedBox(height: 18),
-
         LuxeCard(
           padding: const EdgeInsets.symmetric(
             horizontal: 16,
@@ -240,7 +238,7 @@ class _WaterScreenState extends State<WaterScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    AppText(
                       'Water counting',
                       style: TextStyle(
                         color: AppColors.ink,
@@ -249,7 +247,7 @@ class _WaterScreenState extends State<WaterScreen> {
                       ),
                     ),
                     SizedBox(height: 4),
-                    Text(
+                    AppText(
                       'Choose how you track your hydration',
                       style: TextStyle(
                         color: AppColors.muted,
@@ -261,7 +259,7 @@ class _WaterScreenState extends State<WaterScreen> {
               ),
               TextButton(
                 onPressed: _showWaterSettings,
-                child: Text(
+                child: AppText(
                   waterTracker.unit == WaterUnit.glasses
                       ? 'Glasses'
                       : 'Milliliters',
@@ -281,20 +279,17 @@ class _WaterScreenState extends State<WaterScreen> {
             ],
           ),
         ),
-
         const SizedBox(height: 25),
-
         SectionTitle(
           waterTracker.unit == WaterUnit.glasses
               ? 'Choose your glass'
               : 'Choose your pour',
         ),
-
         LuxeCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              AppText(
                 waterTracker.unit == WaterUnit.glasses
                     ? '${waterTracker.glassSizeText}  ·  Daily goal: ${waterTracker.dailyGoalMl} ml'
                     : 'Daily goal: ${waterTracker.dailyGoalMl} ml',
@@ -309,8 +304,9 @@ class _WaterScreenState extends State<WaterScreen> {
                 spacing: 9,
                 runSpacing: 9,
                 children: (waterTracker.unit == WaterUnit.glasses
-                    ? [1, 2, 3, 4]
-                    : [150, 250, 350, 500]).map((v) {
+                        ? [1, 2, 3, 4]
+                        : [150, 250, 350, 500])
+                    .map((v) {
                   final selected = serving == v;
                   final glassAmount = v / 2;
                   final milliliters = waterTracker.unit == WaterUnit.glasses
@@ -318,7 +314,7 @@ class _WaterScreenState extends State<WaterScreen> {
                       : v;
 
                   return ChoiceChip(
-                    label: Text(
+                    label: AppText(
                       waterTracker.unit == WaterUnit.glasses
                           ? '${_glassLabel(glassAmount)} · $milliliters ml'
                           : '$v ml',
@@ -367,7 +363,7 @@ class _WaterScreenState extends State<WaterScreen> {
                         borderRadius: BorderRadius.circular(17),
                       ),
                     ),
-                    child: Text(
+                    child: AppText(
                       waterTracker.unit == WaterUnit.glasses
                           ? 'Add ${_glassLabel(serving / 2)}'
                           : 'Add $serving ml to today',
@@ -379,19 +375,18 @@ class _WaterScreenState extends State<WaterScreen> {
                     ),
                   ),
                 ),
-              ),      ],
+              ),
+            ],
           ),
         ),
-
         const SizedBox(height: 25),
-
         Row(
           children: [
             const Expanded(child: SectionTitle('Your sips today')),
             TextButton.icon(
               onPressed: waterTracker.entries.isEmpty ? null : _confirmUndo,
               icon: const Icon(Icons.undo_rounded, size: 16),
-              label: const Text('Undo last'),
+              label: const AppText('Undo last'),
             ),
             PopupMenuButton<String>(
               tooltip: 'More water actions',
@@ -405,61 +400,65 @@ class _WaterScreenState extends State<WaterScreen> {
                     children: [
                       Icon(Icons.restart_alt_rounded, size: 18),
                       SizedBox(width: 9),
-                      Text('Reset today'),
+                      AppText('Reset today'),
                     ],
                   ),
                 ),
               ],
-              icon: const Icon(Icons.more_horiz_rounded, color: AppColors.muted),
+              icon:
+                  const Icon(Icons.more_horiz_rounded, color: AppColors.muted),
             ),
           ],
         ),
-
         LuxeCard(
           child: waterTracker.entries.isEmpty
               ? const Padding(
-            padding: EdgeInsets.symmetric(vertical: 18),
-            child: Column(
-              children: [
-                Icon(Icons.water_drop_outlined, color: AppColors.mauve, size: 30),
-                SizedBox(height: 9),
-                Text(
-                  'No water logged yet',
-                  style: TextStyle(
-                    color: AppColors.ink,
-                    fontWeight: FontWeight.w800,
+                  padding: EdgeInsets.symmetric(vertical: 18),
+                  child: Column(
+                    children: [
+                      Icon(Icons.water_drop_outlined,
+                          color: AppColors.mauve, size: 30),
+                      SizedBox(height: 9),
+                      AppText(
+                        'No water logged yet',
+                        style: TextStyle(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      AppText(
+                        'Your water entries will appear here as you add them.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.muted, fontSize: 11),
+                      ),
+                    ],
                   ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Your water entries will appear here as you add them.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.muted, fontSize: 11),
-                ),
-              ],
-            ),
-          )
+                )
               : Column(
-            children: [
-              for (var index = 0; index < waterTracker.entries.length; index++) ...[
-                if (index > 0)
-                  const Divider(height: 20, color: AppColors.line),
-                _Sip(
-                  time: _entryTime(waterTracker.entries[index]['time']),
-                  label: 'Water intake',
-                  value: waterTracker.entryGlasses(waterTracker.entries[index]) != null
-                      ? '${_glassLabel(waterTracker.entryGlasses(waterTracker.entries[index])!)} · ${waterTracker.entryMl(waterTracker.entries[index])} ml'
-                      : '${waterTracker.entryMl(waterTracker.entries[index])} ml',
+                  children: [
+                    for (var index = 0;
+                        index < waterTracker.entries.length;
+                        index++) ...[
+                      if (index > 0)
+                        const Divider(height: 20, color: AppColors.line),
+                      _Sip(
+                        time: _entryTime(waterTracker.entries[index]['time']),
+                        label: 'Water intake',
+                        value: waterTracker.entryGlasses(
+                                    waterTracker.entries[index]) !=
+                                null
+                            ? '${_glassLabel(waterTracker.entryGlasses(waterTracker.entries[index])!)} · ${waterTracker.entryMl(waterTracker.entries[index])} ml'
+                            : '${waterTracker.entryMl(waterTracker.entries[index])} ml',
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-            ],
-          ),
         ),
       ],
     );
   }
 }
-
 
 class _WaterSettingsDialog extends StatefulWidget {
   const _WaterSettingsDialog({required this.tracker});
@@ -517,15 +516,15 @@ class _WaterSettingsDialogState extends State<_WaterSettingsDialog> {
 
     final isValid = _selectedUnit == WaterUnit.glasses
         ? glassSize >= 50 &&
-        glassSize <= 2000 &&
-        goalGlasses >= 1 &&
-        goalGlasses <= 30
+            glassSize <= 2000 &&
+            goalGlasses >= 1 &&
+            goalGlasses <= 30
         : goalMl >= 250 && goalMl <= 10000;
 
     if (!isValid) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Enter a valid glass size and daily goal.'),
+          content: AppText('Enter a valid glass size and daily goal.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -537,10 +536,8 @@ class _WaterSettingsDialogState extends State<_WaterSettingsDialog> {
     try {
       await widget.tracker.configureSettings(
         unit: _selectedUnit,
-        glassSizeMl:
-        _selectedUnit == WaterUnit.glasses ? glassSize : null,
-        goalGlasses:
-        _selectedUnit == WaterUnit.glasses ? goalGlasses : null,
+        glassSizeMl: _selectedUnit == WaterUnit.glasses ? glassSize : null,
+        goalGlasses: _selectedUnit == WaterUnit.glasses ? goalGlasses : null,
         goalMl: _selectedUnit == WaterUnit.milliliters ? goalMl : null,
         notify: false,
       );
@@ -552,7 +549,7 @@ class _WaterSettingsDialogState extends State<_WaterSettingsDialog> {
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Could not save water settings. Please try again.'),
+          content: AppText('Could not save water settings. Please try again.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -569,7 +566,7 @@ class _WaterSettingsDialogState extends State<_WaterSettingsDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        AppText(
           title,
           style: const TextStyle(
             color: AppColors.ink,
@@ -591,7 +588,7 @@ class _WaterSettingsDialogState extends State<_WaterSettingsDialog> {
             filled: true,
             fillColor: AppColors.canvas,
             contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide(color: AppColors.line),
@@ -621,7 +618,7 @@ class _WaterSettingsDialogState extends State<_WaterSettingsDialog> {
       titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
       contentPadding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
       actionsPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-      title: const Text(
+      title: const AppText(
         'Personalise hydration',
         style: TextStyle(
           color: AppColors.ink,
@@ -634,21 +631,22 @@ class _WaterSettingsDialogState extends State<_WaterSettingsDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            const AppText(
               'Choose how you want to measure your daily water intake.',
-              style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.45),
+              style:
+                  TextStyle(color: AppColors.muted, fontSize: 12, height: 1.45),
             ),
             const SizedBox(height: 16),
             SegmentedButton<WaterUnit>(
               segments: const [
                 ButtonSegment(
                   value: WaterUnit.glasses,
-                  label: Text('Glasses'),
+                  label: AppText('Glasses'),
                   icon: Icon(Icons.local_drink_outlined),
                 ),
                 ButtonSegment(
                   value: WaterUnit.milliliters,
-                  label: Text('Milliliters'),
+                  label: AppText('Milliliters'),
                   icon: Icon(Icons.water_drop_outlined),
                 ),
               ],
@@ -656,8 +654,8 @@ class _WaterSettingsDialogState extends State<_WaterSettingsDialog> {
               onSelectionChanged: _isSaving
                   ? null
                   : (value) {
-                setState(() => _selectedUnit = value.first);
-              },
+                      setState(() => _selectedUnit = value.first);
+                    },
               showSelectedIcon: false,
             ),
             const SizedBox(height: 20),
@@ -691,7 +689,7 @@ class _WaterSettingsDialogState extends State<_WaterSettingsDialog> {
                   color: AppColors.lilac,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Text(
+                child: AppText(
                   'Your daily target: ${_glassSize > 0 && _goalGlasses > 0 ? _glassSize * _goalGlasses : 0} ml',
                   style: const TextStyle(
                     color: AppColors.primaryDeep,
@@ -717,7 +715,7 @@ class _WaterSettingsDialogState extends State<_WaterSettingsDialog> {
       actions: [
         TextButton(
           onPressed: _isSaving ? null : () => Navigator.of(context).pop(false),
-          child: const Text(AppStrings.cancel),
+          child: const AppText(AppStrings.cancel),
         ),
         FilledButton(
           onPressed: _isSaving ? null : _save,
@@ -726,7 +724,7 @@ class _WaterSettingsDialogState extends State<_WaterSettingsDialog> {
             foregroundColor: AppColors.white,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           ),
-          child: Text(_isSaving ? 'Saving…' : 'Save settings'),
+          child: AppText(_isSaving ? 'Saving…' : 'Save settings'),
         ),
       ],
     );
@@ -766,7 +764,7 @@ class _Sip extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              AppText(
                 label,
                 style: const TextStyle(
                   color: AppColors.ink,
@@ -775,7 +773,7 @@ class _Sip extends StatelessWidget {
                   fontFamily: 'sans-serif',
                 ),
               ),
-              Text(
+              AppText(
                 time,
                 style: const TextStyle(
                   color: AppColors.muted,
@@ -786,7 +784,7 @@ class _Sip extends StatelessWidget {
             ],
           ),
         ),
-        Text(
+        AppText(
           value,
           style: const TextStyle(
             color: AppColors.primary,
@@ -799,4 +797,3 @@ class _Sip extends StatelessWidget {
     );
   }
 }
-

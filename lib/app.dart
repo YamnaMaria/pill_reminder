@@ -9,6 +9,8 @@ import 'package:pill_reminder/features/shell/index.dart';
 import 'package:pill_reminder/features/settings/index.dart';
 import 'package:pill_reminder/features/splash/index.dart';
 
+import 'package:pill_reminder/core/widgets/app_text.dart';
+
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.splash,
   errorBuilder: (context, state) => const _InvalidMedicineRoute(),
@@ -67,7 +69,7 @@ class _InvalidMedicineRoute extends StatelessWidget {
         body: Center(
           child: FilledButton(
             onPressed: () => appRouter.go(AppRoutes.home),
-            child: const Text('Return to home'),
+            child: const AppText('Return to home'),
           ),
         ),
       );

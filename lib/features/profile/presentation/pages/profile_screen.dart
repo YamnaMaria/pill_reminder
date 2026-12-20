@@ -5,6 +5,8 @@ import 'package:pill_reminder/core/routing/app_routes.dart';
 import 'package:pill_reminder/core/theme/index.dart';
 import 'package:pill_reminder/core/widgets/luxe_card.dart';
 
+import 'package:pill_reminder/core/widgets/app_text.dart';
+
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -12,7 +14,7 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.fromLTRB(22, 20, 22, 120),
         children: [
-          Text(
+          AppText(
             'A space for\nyou.',
             style: Theme.of(context).textTheme.headlineLarge,
           ),
@@ -36,12 +38,12 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                Text(
+                AppText(
                   'Your profile',
                   style: AppTypography.title.copyWith(fontSize: 19),
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                Text(
+                AppText(
                   'Making space for better days',
                   style: AppTypography.caption,
                 ),
@@ -55,7 +57,7 @@ class ProfileScreen extends StatelessWidget {
                     color: AppColors.white.withValues(alpha: .7),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
-                  child: Text(
+                  child: AppText(
                     '✦  YOUR WELLNESS JOURNEY  ✦',
                     style: AppTypography.overline.copyWith(fontSize: 8),
                   ),
@@ -130,11 +132,11 @@ class _ProfileOption extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      AppText(
                         title,
                         style: AppTypography.cardTitle.copyWith(fontSize: 12),
                       ),
-                      Text(subtitle, style: AppTypography.caption),
+                      AppText(subtitle, style: AppTypography.caption),
                     ],
                   ),
                 ),

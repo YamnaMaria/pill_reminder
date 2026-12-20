@@ -8,6 +8,9 @@ class AppLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: SizedBox(width: size, height: size, child: CircularProgressIndicator(strokeWidth: 2.4, color: color)),
+        child: SizedBox(
+            width: size,
+            height: size,
+            child: CircularProgressIndicator(strokeWidth: 2.4, color: color)),
       );
 }

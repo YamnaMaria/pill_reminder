@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:pill_reminder/core/l10n/app_strings.dart';
 import 'package:pill_reminder/core/theme/app_gradients.dart';
@@ -11,6 +10,8 @@ import 'package:pill_reminder/core/widgets/luxe_card.dart';
 import 'package:pill_reminder/core/widgets/animated_orb.dart';
 import 'package:pill_reminder/core/widgets/section_title.dart';
 
+import 'package:pill_reminder/core/widgets/app_text.dart';
+
 class HomeScreen extends StatefulWidget {
   final VoidCallback? onViewAllMedicines;
 
@@ -22,8 +23,29 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   String get _todayLabel {
-    const weekdays = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
-    const months = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+    const weekdays = [
+      'MONDAY',
+      'TUESDAY',
+      'WEDNESDAY',
+      'THURSDAY',
+      'FRIDAY',
+      'SATURDAY',
+      'SUNDAY'
+    ];
+    const months = [
+      'JANUARY',
+      'FEBRUARY',
+      'MARCH',
+      'APRIL',
+      'MAY',
+      'JUNE',
+      'JULY',
+      'AUGUST',
+      'SEPTEMBER',
+      'OCTOBER',
+      'NOVEMBER',
+      'DECEMBER'
+    ];
     final now = DateTime.now();
     return '${weekdays[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}';
   }
@@ -31,9 +53,12 @@ class _HomeScreenState extends State<HomeScreen> {
   final waterTracker = WaterTracker.instance;
 
   final AppStore store = AppStore.instance;
-  List<MedicineEntry> get _medicines => store.medicines.map(MedicineEntry.fromMap).toList();
-  int get _takenCount => _medicines.fold(0, (sum, item) => sum + item.takenSlots.length);
-  int get _doseCount => _medicines.fold(0, (sum, item) => sum + item.times.length);
+  List<MedicineEntry> get _medicines =>
+      store.medicines.map(MedicineEntry.fromMap).toList();
+  int get _takenCount =>
+      _medicines.fold(0, (sum, item) => sum + item.takenSlots.length);
+  int get _doseCount =>
+      _medicines.fold(0, (sum, item) => sum + item.times.length);
 
   Future<void> _toggleDose(
     String medicineId,
@@ -48,11 +73,12 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
+        title: AppText(
           currentlyTaken ? 'Undo this dose?' : 'Mark dose as taken?',
-          style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800),
+          style: const TextStyle(
+              color: AppColors.ink, fontWeight: FontWeight.w800),
         ),
-        content: Text(
+        content: AppText(
           currentlyTaken
               ? 'Mark the $timeLabel dose of $medicineName as not taken?'
               : 'Confirm that you have taken $medicineName scheduled for $timeLabel.',
@@ -61,12 +87,12 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text(AppStrings.cancel),
+            child: const AppText(AppStrings.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-            child: Text(currentlyTaken ? 'Undo dose' : 'Confirm taken'),
+            child: AppText(currentlyTaken ? 'Undo dose' : 'Confirm taken'),
           ),
         ],
       ),
@@ -76,7 +102,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (currentlyTaken) {
       await store.undoMedicineDose(medicineId: medicineId, slotIndex: slot);
     } else {
-      await store.markMedicineDoseTaken(medicineId: medicineId, slotIndex: slot);
+      await store.markMedicineDoseTaken(
+          medicineId: medicineId, slotIndex: slot);
     }
   }
 
@@ -109,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  AppText(
                     _todayLabel,
                     style: TextStyle(
                       fontSize: 11,
@@ -120,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
+                  AppText(
                     'A softer way\nto feel your best.',
                     style: Theme.of(context).textTheme.headlineLarge,
                   ),
@@ -150,7 +177,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         const SizedBox(height: 23),
-
         LuxeCard(
           gradient: AppGradients.homeHero,
           padding: const EdgeInsets.fromLTRB(20, 20, 17, 19),
@@ -163,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        const AppText(
                           'YOUR DAILY RITUAL',
                           style: TextStyle(
                             color: AppColors.lavenderTint,
@@ -174,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        const Text(
+                        const AppText(
                           'Hydration,\nin harmony.',
                           style: TextStyle(
                             color: AppColors.white,
@@ -184,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Text(
+                        AppText(
                           waterTracker.consumedText,
                           style: const TextStyle(
                             color: AppColors.aquaTint,
@@ -192,7 +218,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        Text(
+                        AppText(
                           'of ${waterTracker.goalText} daily intention',
                           style: const TextStyle(
                             color: AppColors.white60,
@@ -224,7 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
+                  AppText(
                     '${(progress * 100).round()}%',
                     style: const TextStyle(
                       color: AppColors.white,
@@ -244,7 +270,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(width: 7),
                   const Expanded(
-                    child: Text(
+                    child: AppText(
                       'A little at a time is still progress.',
                       style: TextStyle(
                         color: AppColors.white70,
@@ -266,7 +292,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: AppColors.water,
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Text(
+                      child: AppText(
                         waterTracker.unit == WaterUnit.glasses
                             ? '+ Add 1 glass'
                             : '+ Add ${waterTracker.glassSizeMl} ml',
@@ -284,10 +310,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-
         const SizedBox(height: 25),
         const SectionTitle('Today, gently'),
-
         Row(
           children: [
             Expanded(
@@ -303,7 +327,8 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: _Metric(
                 icon: Icons.local_fire_department_rounded,
-                value: '${store.wellnessStreak} ${store.wellnessStreak == 1 ? 'day' : 'days'}',
+                value:
+                    '${store.wellnessStreak} ${store.wellnessStreak == 1 ? 'day' : 'days'}',
                 label: 'Goal streak',
                 tint: AppColors.blush,
                 iconColor: AppColors.rose,
@@ -311,69 +336,66 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-
         const SizedBox(height: 25),
-
         SectionTitle(
           'Your next little rituals',
           action: 'View all',
           onTap: widget.onViewAllMedicines,
         ),
-
         LuxeCard(
           child: _medicines.isEmpty
               ? const Padding(
                   padding: EdgeInsets.symmetric(vertical: 18),
-                  child: Text('No medicines added yet. Add a medicine to see your daily schedule.',
-                    style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                  child: AppText(
+                      'No medicines added yet. Add a medicine to see your daily schedule.',
+                      style: TextStyle(color: AppColors.muted, fontSize: 12)),
                 )
-              :Column(
-            children: [
-              for (var medicineIndex = 0;
-              medicineIndex < _medicines.length;
-              medicineIndex++) ...[
-                if (medicineIndex > 0)
-                  const SizedBox(height: 16),
-
-                for (var slot = 0;
-                slot < _medicines[medicineIndex].times.length;
-                slot++) ...[
-                  if (_medicines[medicineIndex].times.length > 1 && slot > 0)
-                    const Padding(
-                      padding: EdgeInsets.only(left: 57),
-                      child: Divider(height: 20, color: AppColors.line),
-                    ),
-
-                  _Ritual(
-                    time: _medicines[medicineIndex]
-                        .times[slot]
-                        .format(context)
-                        .split(' ')
-                        .first,
-                    am: _medicines[medicineIndex]
-                        .times[slot]
-                        .period
-                        .name
-                        .toUpperCase(),
-                    title: _medicines[medicineIndex].name,
-                    sub: '${_medicines[medicineIndex].dosage} · ${_medicines[medicineIndex].frequency}',
-                    done: _medicines[medicineIndex].takenSlots.contains(slot),
-                    onTap: () => _toggleDose(
-                      _medicines[medicineIndex].id,
-                      slot,
-                      _medicines[medicineIndex].name,
-                      _medicines[medicineIndex].times[slot],
-                      _medicines[medicineIndex].takenSlots.contains(slot),
-                    ),
-                  ),
-                ],
-              ],
-            ],
-          ),
+              : Column(
+                  children: [
+                    for (var medicineIndex = 0;
+                        medicineIndex < _medicines.length;
+                        medicineIndex++) ...[
+                      if (medicineIndex > 0) const SizedBox(height: 16),
+                      for (var slot = 0;
+                          slot < _medicines[medicineIndex].times.length;
+                          slot++) ...[
+                        if (_medicines[medicineIndex].times.length > 1 &&
+                            slot > 0)
+                          const Padding(
+                            padding: EdgeInsets.only(left: 57),
+                            child: Divider(height: 20, color: AppColors.line),
+                          ),
+                        _Ritual(
+                          time: _medicines[medicineIndex]
+                              .times[slot]
+                              .format(context)
+                              .split(' ')
+                              .first,
+                          am: _medicines[medicineIndex]
+                              .times[slot]
+                              .period
+                              .name
+                              .toUpperCase(),
+                          title: _medicines[medicineIndex].name,
+                          sub:
+                              '${_medicines[medicineIndex].dosage} · ${_medicines[medicineIndex].frequency}',
+                          done: _medicines[medicineIndex]
+                              .takenSlots
+                              .contains(slot),
+                          onTap: () => _toggleDose(
+                            _medicines[medicineIndex].id,
+                            slot,
+                            _medicines[medicineIndex].name,
+                            _medicines[medicineIndex].times[slot],
+                            _medicines[medicineIndex].takenSlots.contains(slot),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
         ),
-
         const SizedBox(height: 22),
-
         LuxeCard(
           color: AppColors.sageLight,
           child: const Row(
@@ -385,7 +407,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               SizedBox(width: 12),
               Expanded(
-                child: Text(
+                child: AppText(
                   'Pause. Breathe. Sip. Your wellbeing is built in the quiet moments.',
                   style: TextStyle(
                     color: AppColors.ink,
@@ -443,7 +465,7 @@ class _Metric extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                AppText(
                   value,
                   style: const TextStyle(
                     fontSize: 18,
@@ -451,7 +473,7 @@ class _Metric extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                Text(
+                AppText(
                   label,
                   style: const TextStyle(
                     fontSize: 11,
@@ -494,7 +516,7 @@ class _Ritual extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              AppText(
                 time,
                 style: const TextStyle(
                   fontSize: 13,
@@ -503,7 +525,7 @@ class _Ritual extends StatelessWidget {
                   fontFamily: 'sans-serif',
                 ),
               ),
-              Text(
+              AppText(
                 am,
                 style: const TextStyle(
                   fontSize: 11,
@@ -536,7 +558,7 @@ class _Ritual extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              AppText(
                 title,
                 style: const TextStyle(
                   color: AppColors.ink,
@@ -545,7 +567,7 @@ class _Ritual extends StatelessWidget {
                   fontFamily: 'sans-serif',
                 ),
               ),
-              Text(
+              AppText(
                 sub,
                 style: const TextStyle(
                   color: AppColors.muted,
@@ -568,7 +590,7 @@ class _Ritual extends StatelessWidget {
               borderRadius: BorderRadius.circular(15),
               border: Border.all(color: AppColors.line),
             ),
-            child: Text(
+            child: AppText(
               done ? 'Done' : 'Mark',
               style: TextStyle(
                 color: done ? AppColors.sageDark : AppColors.mauve,

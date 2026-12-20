@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/index.dart';
 
+import 'app_text.dart';
+
 class AppEmptyState extends StatelessWidget {
-  const AppEmptyState({required this.title, super.key, this.message, this.icon = Icons.inbox_outlined, this.action});
+  const AppEmptyState(
+      {required this.title,
+      super.key,
+      this.message,
+      this.icon = Icons.inbox_outlined,
+      this.action});
   final String title;
   final String? message;
   final IconData icon;
@@ -10,18 +17,24 @@ class AppEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.section, horizontal: AppSpacing.xl),
+        padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.section, horizontal: AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 34, color: AppColors.muted),
             const SizedBox(height: AppSpacing.md),
-            Text(title, textAlign: TextAlign.center, style: AppTypography.subtitle),
+            AppText(title,
+                textAlign: TextAlign.center, style: AppTypography.subtitle),
             if (message != null) ...[
               const SizedBox(height: AppSpacing.xs),
-              Text(message!, textAlign: TextAlign.center, style: AppTypography.bodySmall),
+              AppText(message!,
+                  textAlign: TextAlign.center, style: AppTypography.bodySmall),
             ],
-            if (action != null) ...[const SizedBox(height: AppSpacing.lg), action!],
+            if (action != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              action!
+            ],
           ],
         ),
       );

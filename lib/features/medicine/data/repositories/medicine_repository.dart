@@ -16,7 +16,8 @@ class MedicineRepository {
   Future<void> saveDoseState({
     required List<Map<String, dynamic>> medicines,
     required List<Map<String, dynamic>> doseLogs,
-  }) => _dataSource.writeAll({
+  }) =>
+      _dataSource.writeAll({
         'medicines': jsonEncode(medicines),
         'medicineDoseLogs': jsonEncode(doseLogs),
       });

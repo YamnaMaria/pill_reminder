@@ -5,7 +5,8 @@ class WaterFormat {
   static String number(num value, {int decimals = 1}) {
     if (!value.isFinite) return '0';
     final safe = value.abs() < 0.0000001 ? 0.0 : value.toDouble();
-    return safe.toStringAsFixed(decimals)
+    return safe
+        .toStringAsFixed(decimals)
         .replaceFirst(RegExp(r'\.0+$'), '')
         .replaceFirst(RegExp(r'(\.\d*?)0+$'), r'$1');
   }

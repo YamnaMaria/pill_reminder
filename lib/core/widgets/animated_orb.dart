@@ -1,4 +1,3 @@
-
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:pill_reminder/core/theme/app_colors.dart';
@@ -19,8 +18,7 @@ class AnimatedOrb extends StatefulWidget {
 
 class _AnimatedOrbState extends State<AnimatedOrb>
     with SingleTickerProviderStateMixin {
-  late final AnimationController controller =
-  AnimationController(
+  late final AnimationController controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 4200),
   )..repeat();
@@ -99,7 +97,7 @@ class _GlassPainter extends CustomPainter {
       Offset(cx, cy),
       s * .48,
       Paint()
-        ..color = AppColors.toneff8175e8.withValues(alpha:.15)
+        ..color = AppColors.toneff8175e8.withValues(alpha: .15)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
     );
 
@@ -125,7 +123,7 @@ class _GlassPainter extends CustomPainter {
     canvas.drawPath(
       glass.shift(Offset(0, s * .018)),
       Paint()
-        ..color = AppColors.toneff414ba9.withValues(alpha:.15)
+        ..color = AppColors.toneff414ba9.withValues(alpha: .15)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
     );
 
@@ -160,8 +158,7 @@ class _GlassPainter extends CustomPainter {
     final waterY = bottom - fillHeight;
 
     if (progress > 0) {
-      final wave = Path()
-        ..moveTo(cx - s * .28, waterY);
+      final wave = Path()..moveTo(cx - s * .28, waterY);
 
       for (double x = -s * .28; x <= s * .28; x += 2) {
         final y = waterY +
@@ -209,20 +206,19 @@ class _GlassPainter extends CustomPainter {
             waterY,
           ),
         Paint()
-          ..color = AppColors.white.withValues(alpha:.8)
+          ..color = AppColors.white.withValues(alpha: .8)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.7,
       );
 
       // Floating bubbles
       for (int i = 0; i < 5; i++) {
-        final bubbleX = cx +
-            math.sin(phase * .8 + i * 2.1) * s * (.065 + i * .012);
+        final bubbleX =
+            cx + math.sin(phase * .8 + i * 2.1) * s * (.065 + i * .012);
 
         final travel = (phase / (math.pi * 2) + i * .21) % 1;
 
-        final bubbleY = bottom -
-            travel * fillHeight;
+        final bubbleY = bottom - travel * fillHeight;
 
         if (bubbleY > waterY + 3) {
           final r = s * (.009 + (i % 3) * .004);
@@ -230,15 +226,14 @@ class _GlassPainter extends CustomPainter {
           canvas.drawCircle(
             Offset(bubbleX, bubbleY),
             r,
-            Paint()
-              ..color = AppColors.white.withValues(alpha:.45),
+            Paint()..color = AppColors.white.withValues(alpha: .45),
           );
 
           canvas.drawCircle(
             Offset(bubbleX, bubbleY),
             r,
             Paint()
-              ..color = AppColors.white.withValues(alpha:.7)
+              ..color = AppColors.white.withValues(alpha: .7)
               ..style = PaintingStyle.stroke
               ..strokeWidth = .8,
           );
@@ -282,7 +277,7 @@ class _GlassPainter extends CustomPainter {
         height: s * .055,
       ),
       Paint()
-        ..color = AppColors.white.withValues(alpha:.85)
+        ..color = AppColors.white.withValues(alpha: .85)
         ..style = PaintingStyle.stroke
         ..strokeWidth = s * .016,
     );
@@ -300,7 +295,7 @@ class _GlassPainter extends CustomPainter {
     canvas.drawPath(
       highlight,
       Paint()
-        ..color = AppColors.white.withValues(alpha:.75)
+        ..color = AppColors.white.withValues(alpha: .75)
         ..style = PaintingStyle.stroke
         ..strokeWidth = s * .018
         ..strokeCap = StrokeCap.round
@@ -312,7 +307,7 @@ class _GlassPainter extends CustomPainter {
       Offset(cx + halfTop - s * .025, top + s * .08),
       Offset(cx + halfBottom - s * .025, bottom - s * .12),
       Paint()
-        ..color = AppColors.white.withValues(alpha:.5)
+        ..color = AppColors.white.withValues(alpha: .5)
         ..strokeWidth = s * .012
         ..strokeCap = StrokeCap.round,
     );
@@ -325,7 +320,7 @@ class _GlassPainter extends CustomPainter {
       Offset(sparkleX, sparkleY),
       s * .018,
       Paint()
-        ..color = AppColors.white.withValues(alpha:.9)
+        ..color = AppColors.white.withValues(alpha: .9)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
     );
 
@@ -338,7 +333,6 @@ class _GlassPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GlassPainter oldDelegate) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.phase != phase;
+    return oldDelegate.progress != progress || oldDelegate.phase != phase;
   }
 }

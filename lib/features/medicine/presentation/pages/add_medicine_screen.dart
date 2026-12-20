@@ -1,9 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:pill_reminder/core/theme/app_gradients.dart';
 import 'package:pill_reminder/core/theme/app_colors.dart';
 
 import 'package:pill_reminder/features/medicine/domain/models/medicine_entry.dart';
+
+import 'package:pill_reminder/core/widgets/app_text.dart';
 
 class AddMedicineScreen extends StatefulWidget {
   final MedicineEntry? existingMedicine;
@@ -34,7 +35,8 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     _MedicineType('Syrup', Icons.local_drink_rounded, AppColors.teal),
     _MedicineType('Drops', Icons.water_drop_rounded, AppColors.cyan),
     _MedicineType('Injection', Icons.colorize_rounded, AppColors.rose),
-    _MedicineType('Other', Icons.medical_services_rounded, AppColors.lavenderMuted),
+    _MedicineType(
+        'Other', Icons.medical_services_rounded, AppColors.lavenderMuted),
   ];
 
   final List<String> _frequencies = const [
@@ -153,8 +155,8 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
         oldMedicine.times.length == _times.length &&
         List.generate(
           _times.length,
-              (i) =>
-          oldMedicine.times[i].hour == _times[i].hour &&
+          (i) =>
+              oldMedicine.times[i].hour == _times[i].hour &&
               oldMedicine.times[i].minute == _times[i].minute,
         ).every((same) => same);
 
@@ -186,7 +188,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
           icon: Icon(Icons.arrow_back_rounded, color: AppColors.ink),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
+        title: AppText(
           isEditing ? 'Edit medicine' : 'Add medicine',
           style: TextStyle(
             color: AppColors.ink,
@@ -203,10 +205,8 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
             children: [
               _introCard(isEditing),
               const SizedBox(height: 24),
-
               _sectionTitle('Medicine details', 'Enter the basic information'),
               const SizedBox(height: 14),
-
               _fieldLabel('Medicine name'),
               const SizedBox(height: 8),
               TextFormField(
@@ -223,7 +223,6 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                   return null;
                 },
               ),
-
               const SizedBox(height: 18),
               _fieldLabel('Dosage'),
               const SizedBox(height: 8),
@@ -240,7 +239,6 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                   return null;
                 },
               ),
-
               const SizedBox(height: 24),
               _sectionTitle('Medicine type', 'Choose the closest match'),
               const SizedBox(height: 14),
@@ -266,7 +264,8 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                           color: selected ? AppColors.blush : AppColors.surface,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: selected ? AppColors.primary : AppColors.line,
+                            color:
+                                selected ? AppColors.primary : AppColors.line,
                             width: selected ? 1.6 : 1,
                           ),
                         ),
@@ -275,7 +274,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                           children: [
                             Icon(type.icon, color: type.color, size: 27),
                             const SizedBox(height: 9),
-                            Text(
+                            AppText(
                               type.name,
                               style: TextStyle(
                                 color: AppColors.ink,
@@ -292,11 +291,9 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                   },
                 ),
               ),
-
               const SizedBox(height: 26),
               _sectionTitle('Reminder schedule', 'How often do you take it?'),
               const SizedBox(height: 13),
-
               Wrap(
                 spacing: 8,
                 runSpacing: 9,
@@ -304,7 +301,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                   final selected = _selectedFrequency == frequency;
 
                   return ChoiceChip(
-                    label: Text(frequency),
+                    label: AppText(frequency),
                     selected: selected,
                     onSelected: (_) => _changeFrequency(frequency),
                     selectedColor: AppColors.blush,
@@ -315,8 +312,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                     labelStyle: TextStyle(
                       color: AppColors.ink,
                       fontSize: 12,
-                      fontWeight:
-                      selected ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     ),
                     showCheckmark: false,
                     padding: const EdgeInsets.symmetric(
@@ -326,9 +322,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                   );
                 }).toList(),
               ),
-
               const SizedBox(height: 20),
-
               if (_times.isNotEmpty) ...[
                 _fieldLabel('Reminder times'),
                 const SizedBox(height: 10),
@@ -356,7 +350,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: Text(
+                              child: AppText(
                                 'Reminder ${index + 1} · Tap to edit',
                                 style: TextStyle(
                                   color: AppColors.ink,
@@ -364,7 +358,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                                 ),
                               ),
                             ),
-                            Text(
+                            AppText(
                               _times[index].format(context),
                               style: TextStyle(
                                 color: AppColors.primary,
@@ -393,10 +387,11 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.info_outline_rounded, color: AppColors.primary),
+                      Icon(Icons.info_outline_rounded,
+                          color: AppColors.primary),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
+                        child: AppText(
                           'As-needed medicines do not have fixed reminder times.',
                           style: TextStyle(
                             color: AppColors.ink,
@@ -408,7 +403,6 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                     ],
                   ),
                 ),
-
               const SizedBox(height: 24),
               _sectionTitle('Medicine stock', 'Optional'),
               const SizedBox(height: 12),
@@ -428,7 +422,6 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                   return null;
                 },
               ),
-
               const SizedBox(height: 28),
               SizedBox(
                 height: 56,
@@ -442,7 +435,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                       borderRadius: BorderRadius.circular(17),
                     ),
                   ),
-                  child: Text(
+                  child: AppText(
                     isEditing ? 'Save changes' : 'Add medicine',
                     style: const TextStyle(
                       fontSize: 15,
@@ -471,7 +464,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
             height: 48,
             width: 48,
             decoration: BoxDecoration(
-              color: AppColors.white.withValues(alpha:.16),
+              color: AppColors.white.withValues(alpha: .16),
               borderRadius: BorderRadius.circular(15),
             ),
             child: const Icon(
@@ -482,7 +475,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
           ),
           const SizedBox(width: 14),
           Expanded(
-            child: Text(
+            child: AppText(
               isEditing
                   ? 'Update your medicine details and schedule.'
                   : 'Add your medicine and create a simple reminder schedule.',
@@ -503,7 +496,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        AppText(
           title,
           style: TextStyle(
             color: AppColors.ink,
@@ -512,7 +505,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
+        AppText(
           subtitle,
           style: TextStyle(
             color: AppColors.muted,
@@ -524,7 +517,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   }
 
   Widget _fieldLabel(String label) {
-    return Text(
+    return AppText(
       label,
       style: TextStyle(
         color: AppColors.ink,

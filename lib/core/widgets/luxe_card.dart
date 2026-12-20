@@ -25,9 +25,12 @@ class LuxeCard extends StatelessWidget {
         padding: padding,
         decoration: BoxDecoration(
           gradient: gradient,
-          color: gradient == null ? (color ?? AppColors.surface.withValues(alpha: .88)) : null,
+          color: gradient == null
+              ? (color ?? AppColors.surface.withValues(alpha: .88))
+              : null,
           borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: AppColors.white.withValues(alpha: .92), width: 1.25),
+          border: Border.all(
+              color: AppColors.white.withValues(alpha: .92), width: 1.25),
           boxShadow: shadow ? AppShadows.card : const [],
         ),
         child: child,

@@ -12,7 +12,8 @@ class WaterRepository {
     required int goalGlasses,
     required int goalMl,
     required String unit,
-  }) => _dataSource.writeAll({
+  }) =>
+      _dataSource.writeAll({
         'glassMl': '$glassMl',
         'goalGlasses': '$goalGlasses',
         'goalMl': '$goalMl',
@@ -25,7 +26,8 @@ class WaterRepository {
     required List<Map<String, dynamic>> activityLogs,
     required String day,
     required List<Map<String, dynamic>> history,
-  }) => _dataSource.writeAll({
+  }) =>
+      _dataSource.writeAll({
         'waterMl': '$waterMl',
         'waterEntries': jsonEncode(entries),
         'waterActivityLogs': jsonEncode(activityLogs),

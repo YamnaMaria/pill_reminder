@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:pill_reminder/core/theme/app_gradients.dart';
 import 'package:pill_reminder/core/theme/app_colors.dart';
@@ -7,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import 'package:pill_reminder/core/state/app_store.dart';
 import 'package:pill_reminder/features/medicine/domain/models/medicine_entry.dart';
+
+import 'package:pill_reminder/core/widgets/app_text.dart';
 
 class MedicinesScreen extends StatefulWidget {
   const MedicinesScreen({super.key});
@@ -51,9 +52,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
       return;
     }
 
-    final latest = _store.medicines
-        .map(MedicineEntry.fromMap)
-        .toList();
+    final latest = _store.medicines.map(MedicineEntry.fromMap).toList();
 
     setState(() {
       _medicines
@@ -79,9 +78,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
     final query = _searchController.text.trim().toLowerCase();
 
     return _medicines.where((medicine) {
-      final matchesSearch = medicine.name
-          .toLowerCase()
-          .contains(query);
+      final matchesSearch = medicine.name.toLowerCase().contains(query);
 
       final matchesFilter = _filter == 'All' ||
           (_filter == 'Low stock' &&
@@ -95,7 +92,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
   int get _totalDoses {
     return _medicines.fold(
       0,
-          (sum, medicine) => sum + medicine.times.length,
+      (sum, medicine) => sum + medicine.times.length,
     );
   }
 
@@ -157,14 +154,14 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: Text(
+          title: AppText(
             'Remove medicine?',
             style: TextStyle(
               color: AppColors.ink,
               fontWeight: FontWeight.w800,
             ),
           ),
-          content: Text(
+          content: AppText(
             'Remove ${medicine.name} from your medicine list?',
             style: TextStyle(
               color: AppColors.muted,
@@ -174,14 +171,14 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(
+              child: AppText(
                 'Cancel',
                 style: TextStyle(color: AppColors.muted),
               ),
             ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text(
+              child: const AppText(
                 'Remove',
                 style: TextStyle(
                   color: AppColors.danger,
@@ -212,9 +209,9 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
   // ---------------------------------------------------------
 
   Future<void> _markSlotTaken(
-      MedicineEntry medicine,
-      int index,
-      ) async {
+    MedicineEntry medicine,
+    int index,
+  ) async {
     if (index < 0 || index >= medicine.times.length) return;
 
     if (medicine.takenSlots.contains(index)) return;
@@ -230,9 +227,9 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
   }
 
   Future<void> _undoTaken(
-      MedicineEntry medicine,
-      int index,
-      ) async {
+    MedicineEntry medicine,
+    int index,
+  ) async {
     if (index < 0 || index >= medicine.times.length) return;
 
     final time = medicine.times[index].format(context);
@@ -245,14 +242,14 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: Text(
+          title: AppText(
             'Undo taken status?',
             style: TextStyle(
               color: AppColors.ink,
               fontWeight: FontWeight.w800,
             ),
           ),
-          content: Text(
+          content: AppText(
             'Mark the $time dose of ${medicine.name} as not taken?',
             style: TextStyle(
               color: AppColors.muted,
@@ -262,7 +259,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(
+              child: AppText(
                 'Keep taken',
                 style: TextStyle(color: AppColors.muted),
               ),
@@ -277,7 +274,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: const Text('Yes, undo'),
+              child: const AppText('Yes, undo'),
             ),
           ],
         );
@@ -300,7 +297,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: AppText(message),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
           margin: const EdgeInsets.all(16),
@@ -329,16 +326,14 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
     final totalDoses = _totalDoses;
     final takenDoses = _takenDoses;
 
-    final progress = totalDoses == 0
-        ? 0.0
-        : (takenDoses / totalDoses).clamp(0.0, 1.0);
+    final progress =
+        totalDoses == 0 ? 0.0 : (takenDoses / totalDoses).clamp(0.0, 1.0);
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
       body: SafeArea(
         child: CustomScrollView(
-          keyboardDismissBehavior:
-          ScrollViewKeyboardDismissBehavior.onDrag,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             // HEADER
             SliverPadding(
@@ -378,21 +373,21 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
               ),
               sliver: filteredMedicines.isEmpty
                   ? SliverToBoxAdapter(
-                child: _emptyState(),
-              )
+                      child: _emptyState(),
+                    )
                   : SliverList(
-                delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                    final medicine = filteredMedicines[index];
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final medicine = filteredMedicines[index];
 
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: _medicineCard(medicine),
-                    );
-                  },
-                  childCount: filteredMedicines.length,
-                ),
-              ),
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: _medicineCard(medicine),
+                          );
+                        },
+                        childCount: filteredMedicines.length,
+                      ),
+                    ),
             ),
 
             // BOTTOM ADD BUTTON
@@ -421,7 +416,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              AppText(
                 'Your wellness',
                 style: TextStyle(
                   color: AppColors.muted,
@@ -431,7 +426,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                 ),
               ),
               const SizedBox(height: 5),
-              Text(
+              AppText(
                 'My Medicines',
                 style: TextStyle(
                   color: AppColors.ink,
@@ -453,7 +448,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
             Icons.add_rounded,
             size: 19,
           ),
-          label: const Text('Add'),
+          label: const AppText('Add'),
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: AppColors.white,
@@ -483,10 +478,10 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
   // ---------------------------------------------------------
 
   Widget _progressCard(
-      double progress,
-      int takenDoses,
-      int totalDoses,
-      ) {
+    double progress,
+    int takenDoses,
+    int totalDoses,
+  ) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -513,16 +508,14 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                   child: CircularProgressIndicator(
                     value: progress,
                     strokeWidth: 7,
-                    backgroundColor:
-                    AppColors.white.withValues(alpha: 0.18),
-                    valueColor:
-                    const AlwaysStoppedAnimation<Color>(
+                    backgroundColor: AppColors.white.withValues(alpha: 0.18),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
                       AppColors.champagne,
                     ),
                     strokeCap: StrokeCap.round,
                   ),
                 ),
-                Text(
+                AppText(
                   '${(progress * 100).round()}%',
                   style: const TextStyle(
                     color: AppColors.white,
@@ -533,15 +526,13 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
               ],
             ),
           ),
-
           const SizedBox(width: 18),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text(
+                const AppText(
                   'Dose progress',
                   style: TextStyle(
                     color: AppColors.white,
@@ -550,7 +541,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(
+                AppText(
                   '$takenDoses of $totalDoses scheduled doses marked taken',
                   style: TextStyle(
                     color: AppColors.white.withValues(alpha: 0.85),
@@ -559,7 +550,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                   ),
                 ),
                 const SizedBox(height: 9),
-                Text(
+                AppText(
                   '${_medicines.length} medicines added',
                   style: const TextStyle(
                     color: AppColors.champagne,
@@ -607,17 +598,17 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
               ),
               suffixIcon: _searchController.text.isNotEmpty
                   ? IconButton(
-                onPressed: () {
-                  setState(() {
-                    _searchController.clear();
-                  });
-                },
-                icon: Icon(
-                  Icons.close_rounded,
-                  color: AppColors.muted,
-                  size: 19,
-                ),
-              )
+                      onPressed: () {
+                        setState(() {
+                          _searchController.clear();
+                        });
+                      },
+                      icon: Icon(
+                        Icons.close_rounded,
+                        color: AppColors.muted,
+                        size: 19,
+                      ),
+                    )
                   : null,
               filled: true,
               fillColor: AppColors.surface,
@@ -643,9 +634,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
             ),
           ),
         ),
-
         const SizedBox(height: 13),
-
         Row(
           children: [
             _filterChip('All'),
@@ -661,7 +650,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
     final selected = _filter == value;
 
     return ChoiceChip(
-      label: Text(value),
+      label: AppText(value),
       selected: selected,
       onSelected: (_) {
         setState(() {
@@ -738,7 +727,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    AppText(
                       medicine.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -750,7 +739,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                       ),
                     ),
                     const SizedBox(height: 5),
-                    Text(
+                    AppText(
                       '${medicine.dosage} • ${medicine.type}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -789,15 +778,13 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
           // DOSE SCHEDULE
           if (medicine.times.isNotEmpty) ...[
             const SizedBox(height: 17),
-
             Wrap(
               spacing: 9,
               runSpacing: 9,
               children: List.generate(
                 medicine.times.length,
-                    (index) {
-                  final isTaken =
-                  medicine.takenSlots.contains(index);
+                (index) {
+                  final isTaken = medicine.takenSlots.contains(index);
 
                   return _doseChip(
                     medicine: medicine,
@@ -817,7 +804,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                   color: AppColors.muted,
                 ),
                 const SizedBox(width: 7),
-                Text(
+                AppText(
                   'As needed • No fixed reminders',
                   style: TextStyle(
                     color: AppColors.muted,
@@ -901,16 +888,12 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                isTaken
-                    ? Icons.check_circle_rounded
-                    : Icons.schedule_rounded,
+                isTaken ? Icons.check_circle_rounded : Icons.schedule_rounded,
                 size: 14,
                 color: iconColor,
               ),
-
               const SizedBox(width: 7),
-
-              Text(
+              AppText(
                 medicine.times[index].format(context),
                 style: TextStyle(
                   color: AppColors.ink,
@@ -918,10 +901,8 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-
               const SizedBox(width: 7),
-
-              Text(
+              AppText(
                 isTaken ? 'Taken' : 'Mark taken',
                 style: TextStyle(
                   color: iconColor,
@@ -950,7 +931,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
           Icons.add_rounded,
           size: 19,
         ),
-        label: const Text('Add another medicine'),
+        label: const AppText('Add another medicine'),
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
           side: BorderSide(
@@ -1007,10 +988,8 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
               size: 36,
             ),
           ),
-
           const SizedBox(height: 16),
-
-          Text(
+          AppText(
             hasNoMedicines
                 ? 'Your medicine list is empty'
                 : 'No medicines found',
@@ -1021,10 +1000,8 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
               fontWeight: FontWeight.w800,
             ),
           ),
-
           const SizedBox(height: 8),
-
-          Text(
+          AppText(
             hasNoMedicines
                 ? 'Add your first medicine to start managing your daily reminders.'
                 : 'Try another search or change your filter.',
@@ -1035,9 +1012,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
               height: 1.6,
             ),
           ),
-
           const SizedBox(height: 19),
-
           if (hasNoMedicines)
             FilledButton.icon(
               onPressed: _addMedicine,
@@ -1045,7 +1020,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                 Icons.add_rounded,
                 size: 18,
               ),
-              label: const Text('Add your first medicine'),
+              label: const AppText('Add your first medicine'),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.white,
@@ -1066,7 +1041,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                 Icons.refresh_rounded,
                 size: 17,
               ),
-              label: const Text('Clear filters'),
+              label: const AppText('Clear filters'),
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.primary,
               ),

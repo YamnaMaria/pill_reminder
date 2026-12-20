@@ -3,6 +3,7 @@ import 'package:pill_reminder/core/theme/app_colors.dart';
 import 'package:pill_reminder/core/routing/app_routes.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:pill_reminder/core/widgets/app_text.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -65,7 +66,7 @@ class _SplashScreenState extends State<SplashScreen>
                     fit: BoxFit.contain,
                   ),
                   const SizedBox(height: 22),
-                  Text(
+                  AppText(
                     'HydroDose',
                     style: Theme.of(context).textTheme.headlineLarge?.copyWith(
                           color: AppColors.ink,
@@ -74,7 +75,7 @@ class _SplashScreenState extends State<SplashScreen>
                         ),
                   ),
                   const SizedBox(height: 7),
-                  Text(
+                  AppText(
                     'Pill & Water Tracker',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: AppColors.muted,

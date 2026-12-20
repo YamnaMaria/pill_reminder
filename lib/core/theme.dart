@@ -6,7 +6,8 @@ abstract final class AppTheme {
   static ThemeData get light => ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: AppColors.canvas,
-        colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary, brightness: Brightness.light),
+        colorScheme: ColorScheme.fromSeed(
+            seedColor: AppColors.primary, brightness: Brightness.light),
         fontFamily: 'sans-serif',
         appBarTheme: const AppBarTheme(
           backgroundColor: AppColors.canvas,
@@ -14,7 +15,10 @@ abstract final class AppTheme {
           elevation: 0,
           surfaceTintColor: AppColors.transparent,
         ),
-        cardTheme: const CardThemeData(color: AppColors.surface, elevation: 0, surfaceTintColor: AppColors.transparent),
+        cardTheme: const CardThemeData(
+            color: AppColors.surface,
+            elevation: 0,
+            surfaceTintColor: AppColors.transparent),
         textTheme: const TextTheme(
           headlineLarge: AppTypography.display,
           headlineMedium: AppTypography.headline,

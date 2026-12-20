@@ -13,6 +13,8 @@ import 'package:pill_reminder/features/medicine/index.dart';
 import 'package:pill_reminder/features/insights/index.dart';
 import 'package:pill_reminder/features/profile/index.dart';
 
+import 'package:pill_reminder/core/widgets/app_text.dart';
+
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -20,8 +22,7 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell>
-    with TickerProviderStateMixin {
+class _MainShellState extends State<MainShell> with TickerProviderStateMixin {
   int index = 0;
 
   late final AnimationController glowController = AnimationController(
@@ -73,7 +74,7 @@ class _MainShellState extends State<MainShell>
             index: index,
             children: List.generate(
               pages.length,
-                  (i) => TickerMode(
+              (i) => TickerMode(
                 enabled: index == i,
                 child: IgnorePointer(
                   ignoring: index != i,
@@ -196,19 +197,19 @@ class _CurvedNavigation extends StatelessWidget {
                           shape: BoxShape.circle,
                           gradient: AppGradients.navActive,
                           border: Border.all(
-                            color: AppColors.white.withValues(alpha:.75),
+                            color: AppColors.white.withValues(alpha: .75),
                             width: 2.3,
                           ),
                           boxShadow: [
                             BoxShadow(
                               color: AppColors.aquaBright
-                                  .withValues(alpha:glow + .12),
+                                  .withValues(alpha: glow + .12),
                               blurRadius: 20,
                               spreadRadius: 2,
                             ),
                             BoxShadow(
-                              color: AppColors.indigoDeep
-                                  .withValues(alpha:.30),
+                              color:
+                                  AppColors.indigoDeep.withValues(alpha: .30),
                               blurRadius: 13,
                               offset: const Offset(0, 5),
                             ),
@@ -275,17 +276,14 @@ class _NavButton extends StatelessWidget {
             AnimatedOpacity(
               duration: const Duration(milliseconds: 250),
               opacity: selected ? 1 : .75,
-              child: Text(
+              child: AppText(
                 label,
                 maxLines: 1,
                 style: TextStyle(
                   fontSize: 9,
                   letterSpacing: .15,
-                  fontWeight:
-                  selected ? FontWeight.w800 : FontWeight.w500,
-                  color: selected
-                      ? AppColors.aquaLight
-                      : AppColors.periwinkle,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                  color: selected ? AppColors.aquaLight : AppColors.periwinkle,
                 ),
               ),
             ),
@@ -322,16 +320,22 @@ class _NavBackgroundPainter extends CustomPainter {
     final path = Path()
       ..moveTo(0, top)
       ..lineTo(cx - dipHalf, top)
-    // Smooth concave dip (cubic bezier)
+      // Smooth concave dip (cubic bezier)
       ..cubicTo(
-        cx - dipHalf * .55, top,
-        cx - dipHalf * .50, top + dipDepth,
-        cx, top + dipDepth,
+        cx - dipHalf * .55,
+        top,
+        cx - dipHalf * .50,
+        top + dipDepth,
+        cx,
+        top + dipDepth,
       )
       ..cubicTo(
-        cx + dipHalf * .50, top + dipDepth,
-        cx + dipHalf * .55, top,
-        cx + dipHalf, top,
+        cx + dipHalf * .50,
+        top + dipDepth,
+        cx + dipHalf * .55,
+        top,
+        cx + dipHalf,
+        top,
       )
       ..lineTo(w, top)
       ..lineTo(w, h - 25)
@@ -344,7 +348,7 @@ class _NavBackgroundPainter extends CustomPainter {
     canvas.drawPath(
       path.shift(const Offset(0, 7)),
       Paint()
-        ..color = AppColors.navShadow.withValues(alpha:.23)
+        ..color = AppColors.navShadow.withValues(alpha: .23)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 17),
     );
 
@@ -367,7 +371,7 @@ class _NavBackgroundPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = AppColors.white.withValues(alpha:.17)
+        ..color = AppColors.white.withValues(alpha: .17)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1,
     );
@@ -390,6 +394,5 @@ class _NavBackgroundPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _NavBackgroundPainter oldDelegate) =>
-      oldDelegate.glow != glow ||
-          oldDelegate.centerFraction != centerFraction;
+      oldDelegate.glow != glow || oldDelegate.centerFraction != centerFraction;
 }

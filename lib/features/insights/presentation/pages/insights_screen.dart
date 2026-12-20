@@ -8,6 +8,8 @@ import 'package:pill_reminder/core/state/app_store.dart';
 import 'package:pill_reminder/core/widgets/luxe_card.dart';
 import 'package:pill_reminder/core/widgets/section_title.dart';
 
+import 'package:pill_reminder/core/widgets/app_text.dart';
+
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key});
 
@@ -36,14 +38,19 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   int get _scheduledDoses {
     final today = dateKey(DateTime.now());
-    final snapshot = store.medicineScheduleHistory.where((item) => item['date'] == today);
+    final snapshot =
+        store.medicineScheduleHistory.where((item) => item['date'] == today);
     return snapshot.isEmpty
-        ? store.medicines.fold<int>(0, (total, medicine) => total + ((medicine['times'] as List?)?.length ?? 0))
+        ? store.medicines.fold<int>(
+            0,
+            (total, medicine) =>
+                total + ((medicine['times'] as List?)?.length ?? 0))
         : (snapshot.first['scheduledDoses'] as num?)?.toInt() ?? 0;
   }
 
   int get _takenToday => store.medicineDoseLogs.where((log) {
-        return log['day'] == dateKey(DateTime.now()) && log['status'] == 'taken';
+        return log['day'] == dateKey(DateTime.now()) &&
+            log['status'] == 'taken';
       }).length;
 
   int get _doseConsistency => _scheduledDoses == 0
@@ -62,7 +69,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
     for (final log in store.medicineDoseLogs) {
       if (log['status'] == 'taken') {
         final date = log['day']?.toString();
-        if (date != null) takenByDate.update(date, (value) => value + 1, ifAbsent: () => 1);
+        if (date != null)
+          takenByDate.update(date, (value) => value + 1, ifAbsent: () => 1);
       }
     }
 
@@ -94,8 +102,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
     });
   }
 
-
-  String _weekdayLabel(int weekday) => const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][weekday - 1];
+  String _weekdayLabel(int weekday) =>
+      const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][weekday - 1];
 
   String _formatTime(dynamic raw) {
     final date = DateTime.tryParse(raw?.toString() ?? '');
@@ -147,27 +155,45 @@ class _InsightsScreenState extends State<InsightsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 120),
       children: [
-        Text('Your quiet\nprogress.', style: Theme.of(context).textTheme.headlineLarge),
+        AppText('Your quiet\nprogress.',
+            style: Theme.of(context).textTheme.headlineLarge),
         const SizedBox(height: 7),
-        const Text('A clear view of the habits you have logged.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+        const AppText('A clear view of the habits you have logged.',
+            style: TextStyle(color: AppColors.muted, fontSize: 12)),
         const SizedBox(height: 23),
         LuxeCard(
           gradient: AppGradients.insightsHero,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('YOUR WELLNESS RHYTHM', style: TextStyle(color: AppColors.water, fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
+              const AppText('YOUR WELLNESS RHYTHM',
+                  style: TextStyle(
+                      color: AppColors.water,
+                      fontSize: 11,
+                      letterSpacing: 1.5,
+                      fontWeight: FontWeight.w900)),
               const SizedBox(height: 10),
-              const Text('Progress that reflects\nyour real routine.', style: TextStyle(color: AppColors.white, fontSize: 23, height: 1.15, fontWeight: FontWeight.w800)),
+              const AppText('Progress that reflects\nyour real routine.',
+                  style: TextStyle(
+                      color: AppColors.white,
+                      fontSize: 23,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800)),
               const SizedBox(height: 18),
               Row(children: [
-                _BigNumber(value: '$_doseConsistency%', label: 'Today’s dose completion'),
+                _BigNumber(
+                    value: '$_doseConsistency%',
+                    label: 'Today’s dose completion'),
                 const SizedBox(width: 28),
-                _BigNumber(value: '${store.wellnessStreak}', label: 'Hydration goal streak'),
+                _BigNumber(
+                    value: '${store.wellnessStreak}',
+                    label: 'Hydration goal streak'),
               ]),
               if (_scheduledDoses == 0) ...[
                 const SizedBox(height: 12),
-                const Text('Add medicine reminders to see dose completion here.', style: TextStyle(color: AppColors.white70, fontSize: 10)),
+                const AppText(
+                    'Add medicine reminders to see dose completion here.',
+                    style: TextStyle(color: AppColors.white70, fontSize: 10)),
               ],
             ],
           ),
@@ -178,7 +204,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Last 7 days', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800, fontSize: 14)),
+              const AppText('Last 7 days',
+                  style: TextStyle(
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14)),
               const SizedBox(height: 22),
               SizedBox(
                 height: 145,
@@ -200,11 +230,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              Text(
+              AppText(
                 hasWater || hasMedicine
                     ? 'Each day compares logged medicine doses and hydration against their daily goals.'
                     : 'Your weekly medicine and hydration progress will appear here as you log activity.',
-                style: const TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4),
+                style: const TextStyle(
+                    color: AppColors.muted, fontSize: 11, height: 1.4),
               ),
             ],
           ),
@@ -215,12 +246,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
           child: activities.isEmpty
               ? const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Text('No activity yet. Your medicine and water logs will appear here.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 11)),
+                  child: AppText(
+                      'No activity yet. Your medicine and water logs will appear here.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.muted, fontSize: 11)),
                 )
               : Column(
                   children: [
                     for (var index = 0; index < activities.length; index++) ...[
-                      if (index > 0) const Divider(height: 20, color: AppColors.line),
+                      if (index > 0)
+                        const Divider(height: 20, color: AppColors.line),
                       _Moment(activity: activities[index]),
                     ],
                   ],
@@ -250,7 +285,13 @@ class _InsightDay {
 }
 
 class _Activity {
-  const _Activity({required this.time, required this.title, required this.detail, required this.icon, required this.color, required this.iconColor});
+  const _Activity(
+      {required this.time,
+      required this.title,
+      required this.detail,
+      required this.icon,
+      required this.color,
+      required this.iconColor});
   final DateTime time;
   final String title;
   final String detail;
@@ -274,21 +315,32 @@ class _DayBars extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _BarFill(value: day.medicineProgress, gradient: AppGradients.medicine, hasData: day.hasMedicineData),
+                  _BarFill(
+                      value: day.medicineProgress,
+                      gradient: AppGradients.medicine,
+                      hasData: day.hasMedicineData),
                   const SizedBox(width: 4),
-                  _BarFill(value: day.waterProgress, gradient: AppGradients.water, hasData: day.hasWaterData),
+                  _BarFill(
+                      value: day.waterProgress,
+                      gradient: AppGradients.water,
+                      hasData: day.hasWaterData),
                 ],
               ),
             ),
             const SizedBox(height: 8),
-            Text(day.label, style: TextStyle(color: day.isToday ? AppColors.primary : AppColors.muted, fontSize: 11, fontWeight: FontWeight.w800)),
+            AppText(day.label,
+                style: TextStyle(
+                    color: day.isToday ? AppColors.primary : AppColors.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800)),
           ],
         ),
       );
 }
 
 class _BarFill extends StatelessWidget {
-  const _BarFill({required this.value, required this.gradient, required this.hasData});
+  const _BarFill(
+      {required this.value, required this.gradient, required this.hasData});
   final double value;
   final Gradient gradient;
   final bool hasData;
@@ -309,10 +361,13 @@ class _BarFill extends StatelessWidget {
                 child: AnimatedFractionallySizedBox(
                   duration: AppAnimations.emphasis,
                   curve: AppAnimations.standardCurve,
-                  heightFactor: hasData ? value.clamp(0.0, 1.0).toDouble() : 0.0,
+                  heightFactor:
+                      hasData ? value.clamp(0.0, 1.0).toDouble() : 0.0,
                   widthFactor: 1,
                   alignment: Alignment.bottomCenter,
-                  child: SizedBox.expand(child: DecoratedBox(decoration: BoxDecoration(gradient: gradient))),
+                  child: SizedBox.expand(
+                      child: DecoratedBox(
+                          decoration: BoxDecoration(gradient: gradient))),
                 ),
               ),
             ),
@@ -330,8 +385,13 @@ class _BigNumber extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(value, style: const TextStyle(color: AppColors.aquaTint, fontSize: 28, fontWeight: FontWeight.w800)),
-          Text(label, style: const TextStyle(color: AppColors.white60, fontSize: 9)),
+          AppText(value,
+              style: const TextStyle(
+                  color: AppColors.aquaTint,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800)),
+          AppText(label,
+              style: const TextStyle(color: AppColors.white60, fontSize: 9)),
         ],
       );
 }
@@ -345,9 +405,17 @@ class _Legend extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(width: 9, height: 9, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
+          Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                  color: color, borderRadius: BorderRadius.circular(3))),
           const SizedBox(width: 6),
-          Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 10, fontWeight: FontWeight.w600)),
+          AppText(label,
+              style: const TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600)),
         ],
       );
 }
@@ -359,14 +427,26 @@ class _Moment extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
         children: [
-          Container(width: 39, height: 39, decoration: BoxDecoration(color: activity.color, borderRadius: BorderRadius.circular(13)), child: Icon(activity.icon, color: activity.iconColor, size: 18)),
+          Container(
+              width: 39,
+              height: 39,
+              decoration: BoxDecoration(
+                  color: activity.color,
+                  borderRadius: BorderRadius.circular(13)),
+              child: Icon(activity.icon, color: activity.iconColor, size: 18)),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(activity.title, style: const TextStyle(color: AppColors.ink, fontSize: 11, fontWeight: FontWeight.w800)),
-                Text(activity.detail, style: const TextStyle(color: AppColors.muted, fontSize: 9)),
+                AppText(activity.title,
+                    style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800)),
+                AppText(activity.detail,
+                    style:
+                        const TextStyle(color: AppColors.muted, fontSize: 9)),
               ],
             ),
           ),

@@ -70,7 +70,9 @@ class AppStore extends ChangeNotifier {
     }
     return streak;
   }
-  double get waterProgress => targetMl <= 0 ? 0 : (waterMl / targetMl).clamp(0.0, 1.0).toDouble();
+
+  double get waterProgress =>
+      targetMl <= 0 ? 0 : (waterMl / targetMl).clamp(0.0, 1.0).toDouble();
 
   Future<void> initialize() async {
     if (ready) return;
@@ -110,9 +112,9 @@ class AppStore extends ChangeNotifier {
 
     if (waterActivityLogs.isEmpty && waterEntries.isNotEmpty) {
       waterActivityLogs.addAll(waterEntries.map((entry) => {
-        ...entry,
-        'day': today,
-      }));
+            ...entry,
+            'day': today,
+          }));
     }
 
     medicines
@@ -130,7 +132,8 @@ class AppStore extends ChangeNotifier {
       final medicine = medicines[index];
       final id = medicine['id']?.toString();
       if (id == null || id.isEmpty) {
-        medicine['id'] = 'medicine_${DateTime.now().microsecondsSinceEpoch}_$index';
+        medicine['id'] =
+            'medicine_${DateTime.now().microsecondsSinceEpoch}_$index';
         medicinesChanged = true;
       }
       final takenSlots = (medicine['takenSlots'] as List? ?? const [])
@@ -144,7 +147,8 @@ class AppStore extends ChangeNotifier {
     }
 
     // Preserve today's already-marked doses from the original v1 format.
-    final loggedToday = medicineDoseLogs.where((log) => log['day'] == today).toList();
+    final loggedToday =
+        medicineDoseLogs.where((log) => log['day'] == today).toList();
     for (final medicine in medicines) {
       final id = medicine['id']?.toString();
       final name = medicine['name']?.toString() ?? 'Medicine';
@@ -152,7 +156,8 @@ class AppStore extends ChangeNotifier {
           .whereType<num>()
           .map((value) => value.toInt());
       for (final slot in slots) {
-        final exists = loggedToday.any((log) => log['medicineId'] == id && log['slotIndex'] == slot);
+        final exists = loggedToday
+            .any((log) => log['medicineId'] == id && log['slotIndex'] == slot);
         if (!exists) {
           medicineDoseLogs.add({
             'id': 'legacy_${id}_$slot',
@@ -167,11 +172,13 @@ class AppStore extends ChangeNotifier {
         }
       }
     }
-    if (medicineDoseLogs.any((log) => log['legacy'] == true && log['day'] == today)) {
+    if (medicineDoseLogs
+        .any((log) => log['legacy'] == true && log['day'] == today)) {
       await _medicineRepository.saveLegacyDoseLogs(medicineDoseLogs);
     }
     for (final key in preferences.keys.toList()) {
-      preferences[key] = (values[key] ?? (key == 'vibration' ? 'false' : 'true')) == 'true';
+      preferences[key] =
+          (values[key] ?? (key == 'vibration' ? 'false' : 'true')) == 'true';
     }
     await _saveMedicineScheduleSnapshot();
     ready = true;
@@ -181,7 +188,9 @@ class AppStore extends ChangeNotifier {
   List<Map<String, dynamic>> _decodeList(String? raw) {
     if (raw == null || raw.isEmpty) return [];
     try {
-      return (jsonDecode(raw) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      return (jsonDecode(raw) as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
     } catch (_) {
       return [];
     }
@@ -215,20 +224,25 @@ class AppStore extends ChangeNotifier {
   Future<void> _saveMedicineScheduleSnapshot() async {
     final today = _today();
     final scheduled = _medicineService.scheduledDoseCount(medicines);
-    final index = medicineScheduleHistory.indexWhere((item) => item['date'] == today);
-    final snapshot = <String, dynamic>{'date': today, 'scheduledDoses': scheduled};
+    final index =
+        medicineScheduleHistory.indexWhere((item) => item['date'] == today);
+    final snapshot = <String, dynamic>{
+      'date': today,
+      'scheduledDoses': scheduled
+    };
     if (index >= 0) {
       medicineScheduleHistory[index] = snapshot;
     } else {
       medicineScheduleHistory.add(snapshot);
     }
-    medicineScheduleHistory.sort((a, b) => a['date'].toString().compareTo(b['date'].toString()));
+    medicineScheduleHistory
+        .sort((a, b) => a['date'].toString().compareTo(b['date'].toString()));
     if (medicineScheduleHistory.length > 365) {
-      medicineScheduleHistory.removeRange(0, medicineScheduleHistory.length - 365);
+      medicineScheduleHistory.removeRange(
+          0, medicineScheduleHistory.length - 365);
     }
     await _medicineRepository.saveScheduleHistory(medicineScheduleHistory);
   }
-
 
   /// Completes a scheduled dose and stores its historical event in one place.
   /// Both Home and Medicine screens call this method; neither owns dose logic.
@@ -236,7 +250,8 @@ class AppStore extends ChangeNotifier {
     required String medicineId,
     required int slotIndex,
   }) async {
-    final medicineIndex = medicines.indexWhere((item) => item['id']?.toString() == medicineId);
+    final medicineIndex =
+        medicines.indexWhere((item) => item['id']?.toString() == medicineId);
     if (medicineIndex < 0) return false;
 
     final eventTime = DateTime.now();
@@ -253,7 +268,8 @@ class AppStore extends ChangeNotifier {
       medicineDoseLogs.removeRange(5000, medicineDoseLogs.length);
     }
 
-    await _medicineRepository.saveDoseState(medicines: medicines, doseLogs: medicineDoseLogs);
+    await _medicineRepository.saveDoseState(
+        medicines: medicines, doseLogs: medicineDoseLogs);
     notifyListeners();
     return true;
   }
@@ -264,7 +280,8 @@ class AppStore extends ChangeNotifier {
     required int slotIndex,
     DateTime? onDate,
   }) async {
-    final medicineIndex = medicines.indexWhere((item) => item['id']?.toString() == medicineId);
+    final medicineIndex =
+        medicines.indexWhere((item) => item['id']?.toString() == medicineId);
     if (medicineIndex < 0) return false;
 
     final updatedMedicine = _medicineService.undoDose(
@@ -281,7 +298,8 @@ class AppStore extends ChangeNotifier {
         log['day'] == day &&
         log['status'] == 'taken');
 
-    await _medicineRepository.saveDoseState(medicines: medicines, doseLogs: medicineDoseLogs);
+    await _medicineRepository.saveDoseState(
+        medicines: medicines, doseLogs: medicineDoseLogs);
     notifyListeners();
     return true;
   }
@@ -343,7 +361,8 @@ class AppStore extends ChangeNotifier {
   }
 
   void _recalculateWaterMl() {
-    waterMl = _waterService.totalMillilitres(waterEntries, glassSizeMl: glassMl);
+    waterMl =
+        _waterService.totalMillilitres(waterEntries, glassSizeMl: glassMl);
   }
 
   Future<void> undoWater() async {
@@ -366,10 +385,17 @@ class AppStore extends ChangeNotifier {
     await _persistWater();
   }
 
-  Future<void> configureWater({int? glass, int? goal, int? goalMilliliters, String? unit, bool notify = true}) async {
+  Future<void> configureWater(
+      {int? glass,
+      int? goal,
+      int? goalMilliliters,
+      String? unit,
+      bool notify = true}) async {
     if (glass != null && glass >= 50 && glass <= 2000) glassMl = glass;
     if (goal != null && goal >= 1 && goal <= 30) goalGlasses = goal;
-    if (goalMilliliters != null && goalMilliliters >= 250 && goalMilliliters <= 10000) goalMl = goalMilliliters;
+    if (goalMilliliters != null &&
+        goalMilliliters >= 250 &&
+        goalMilliliters <= 10000) goalMl = goalMilliliters;
     if (unit != null) waterUnit = unit;
     _recalculateWaterMl();
     await _waterRepository.saveSettings(
@@ -426,4 +452,5 @@ class AppStore extends ChangeNotifier {
 
 /// Riverpod bridge to the application's existing SQLite-backed singleton.
 /// The singleton remains the sole mutable data owner during migration.
-final appStoreProvider = ChangeNotifierProvider<AppStore>((ref) => AppStore.instance);
+final appStoreProvider =
+    ChangeNotifierProvider<AppStore>((ref) => AppStore.instance);

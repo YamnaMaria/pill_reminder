@@ -4,6 +4,8 @@ import 'package:pill_reminder/core/l10n/app_strings.dart';
 import 'package:pill_reminder/core/state/app_store.dart';
 import 'package:pill_reminder/core/theme/index.dart';
 
+import 'package:pill_reminder/core/widgets/app_text.dart';
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -15,7 +17,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final AppStore _store = AppStore.instance;
 
   bool get _waterReminders => _store.preferences['waterReminders'] ?? true;
-  bool get _medicineReminders => _store.preferences['medicineReminders'] ?? true;
+  bool get _medicineReminders =>
+      _store.preferences['medicineReminders'] ?? true;
   bool get _sound => _store.preferences['sound'] ?? true;
   bool get _vibration => _store.preferences['vibration'] ?? false;
 
@@ -40,7 +43,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         backgroundColor: AppColors.canvas,
         appBar: AppBar(
           backgroundColor: AppColors.canvas,
-          title: const Text(AppStrings.settings, style: AppTypography.subtitle),
+          title:
+              const AppText(AppStrings.settings, style: AppTypography.subtitle),
         ),
         body: ListView(
           padding: const EdgeInsets.all(AppSpacing.xl),
@@ -50,13 +54,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: 'Water moments',
               subtitle: 'Soft prompts to pause and hydrate',
               value: _waterReminders,
-              onChanged: (value) => _store.setPreference('waterReminders', value),
+              onChanged: (value) =>
+                  _store.setPreference('waterReminders', value),
             ),
             _PreferenceToggle(
               title: 'Medication schedule',
               subtitle: 'Stay close to your daily care plan',
               value: _medicineReminders,
-              onChanged: (value) => _store.setPreference('medicineReminders', value),
+              onChanged: (value) =>
+                  _store.setPreference('medicineReminders', value),
             ),
             const SizedBox(height: AppSpacing.xl),
             const _SectionHeading('HOW YOU’RE REMINDED'),
@@ -94,7 +100,7 @@ class _SectionHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-        child: Text(label, style: AppTypography.sectionLabel),
+        child: AppText(label, style: AppTypography.sectionLabel),
       );
 }
 
@@ -115,11 +121,11 @@ class _PreferenceToggle extends StatelessWidget {
   Widget build(BuildContext context) => SwitchListTile(
         contentPadding: EdgeInsets.zero,
         activeColor: AppColors.mauve,
-        title: Text(
+        title: AppText(
           title,
           style: AppTypography.cardTitle.copyWith(fontSize: 12),
         ),
-        subtitle: Text(subtitle, style: AppTypography.caption),
+        subtitle: AppText(subtitle, style: AppTypography.caption),
         value: value,
         onChanged: onChanged,
       );
@@ -134,7 +140,7 @@ class _AboutTile extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
         contentPadding: EdgeInsets.zero,
         leading: Icon(icon, color: AppColors.mauve),
-        title: Text(
+        title: AppText(
           title,
           style: AppTypography.bodySmall.copyWith(
             color: AppColors.ink,

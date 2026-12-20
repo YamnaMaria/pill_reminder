@@ -10,16 +10,21 @@ class WaterTracker {
 
   final AppStore _store = AppStore.instance;
 
-  WaterUnit get unit => _store.waterUnit == 'milliliters' ? WaterUnit.milliliters : WaterUnit.glasses;
+  WaterUnit get unit => _store.waterUnit == 'milliliters'
+      ? WaterUnit.milliliters
+      : WaterUnit.glasses;
   int get amountMl => _store.waterMl;
-  List<Map<String, dynamic>> get entries => List.unmodifiable(_store.waterEntries);
+  List<Map<String, dynamic>> get entries =>
+      List.unmodifiable(_store.waterEntries);
   int get glassSizeMl => _store.glassMl;
   int get goalGlasses => _store.goalGlasses;
   int get goalMl => _store.goalMl;
   int get dailyGoalMl => _store.targetMl;
-  int get remainingMl => (_store.targetMl - _store.waterMl).clamp(0, _store.targetMl).toInt();
+  int get remainingMl =>
+      (_store.targetMl - _store.waterMl).clamp(0, _store.targetMl).toInt();
   double get glassesConsumed => glassSizeMl <= 0 ? 0 : amountMl / glassSizeMl;
-  double get glassesRemaining => glassSizeMl <= 0 ? 0 : remainingMl / glassSizeMl;
+  double get glassesRemaining =>
+      glassSizeMl <= 0 ? 0 : remainingMl / glassSizeMl;
   double get progress => _store.waterProgress;
 
   String formatGlasses(double value) => WaterFormat.number(value, decimals: 1);
@@ -50,13 +55,16 @@ class WaterTracker {
       : _store.addWater(ml);
 
   int entryMl(Map<String, dynamic> entry) => _store.entryMl(entry);
-  double? entryGlasses(Map<String, dynamic> entry) => _store.entryGlasses(entry);
+  double? entryGlasses(Map<String, dynamic> entry) =>
+      _store.entryGlasses(entry);
   Future<void> undoLastWater() => _store.undoWater();
   Future<void> resetToday() => _store.resetWater();
   Future<void> setGlassSize(int ml) => _store.configureWater(glass: ml);
   Future<void> setGoalGlasses(int value) => _store.configureWater(goal: value);
-  Future<void> setGoalMl(int value) => _store.configureWater(goalMilliliters: value);
-  Future<void> setUnit(WaterUnit value) => _store.configureWater(unit: value.name);
+  Future<void> setGoalMl(int value) =>
+      _store.configureWater(goalMilliliters: value);
+  Future<void> setUnit(WaterUnit value) =>
+      _store.configureWater(unit: value.name);
 
   Future<void> configureSettings({
     required WaterUnit unit,
@@ -64,12 +72,12 @@ class WaterTracker {
     int? goalGlasses,
     int? goalMl,
     bool notify = true,
-  }) => _store.configureWater(
+  }) =>
+      _store.configureWater(
         glass: glassSizeMl,
         goal: goalGlasses,
         goalMilliliters: goalMl,
         unit: unit.name,
         notify: notify,
       );
-
 }
