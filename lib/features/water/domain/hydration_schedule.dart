@@ -61,8 +61,11 @@ abstract final class HydrationSchedule {
   }) {
     final start = _clockMinutes(wakeTime);
     final end = _clockMinutes(sleepTime);
-    if (start == null || end == null ||
-        end - start < 120 || intervalMinutes < 15 || intervalMinutes > 240) {
+    if (start == null ||
+        end == null ||
+        end - start < 120 ||
+        intervalMinutes < 15 ||
+        intervalMinutes > 240) {
       return const [];
     }
     final day = DateTime(now.year, now.month, now.day);
@@ -127,8 +130,12 @@ abstract final class HydrationSchedule {
     if (parts.length != 2) return null;
     final hour = int.tryParse(parts[0]);
     final minute = int.tryParse(parts[1]);
-    if (hour == null || minute == null ||
-        hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    if (hour == null ||
+        minute == null ||
+        hour < 0 ||
+        hour > 23 ||
+        minute < 0 ||
+        minute > 59) {
       return null;
     }
     return hour * 60 + minute;

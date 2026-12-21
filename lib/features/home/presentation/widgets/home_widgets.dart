@@ -142,7 +142,6 @@ class HomeMetricCard extends StatelessWidget {
       );
 }
 
-
 class HomeRitualRow extends StatelessWidget {
   const HomeRitualRow({
     super.key,
@@ -171,25 +170,24 @@ class HomeRitualRow extends StatelessWidget {
     final isMissed = status == DoseStatus.missed;
     final isSkipped = status == DoseStatus.skipped;
     final isDue = status == DoseStatus.due;
-    final isUpcoming = status == DoseStatus.upcoming;
+    // final isUpcoming = status == DoseStatus.upcoming;
 
     final Color accent = isDone
         ? AppColors.success
         : isMissed
-        ? AppColors.danger
-        : isSkipped
-        ? AppColors.muted
-        : isDue
-        ? AppColors.primary
-        : AppColors.medicineAccent;
+            ? AppColors.danger
+            : isSkipped
+                ? AppColors.muted
+                : isDue
+                    ? AppColors.primary
+                    : AppColors.medicineAccent;
 
     final String statusText = switch (status) {
       DoseStatus.taken => 'Completed',
       DoseStatus.missed => 'Missed',
       DoseStatus.due => 'Due now',
       DoseStatus.skipped => 'Skipped',
-      DoseStatus.upcoming =>
-      isNextUpcoming ? 'Next dose' : 'Upcoming',
+      DoseStatus.upcoming => isNextUpcoming ? 'Next dose' : 'Upcoming',
     };
 
     final IconData statusIcon = switch (status) {
@@ -203,10 +201,10 @@ class HomeRitualRow extends StatelessWidget {
     final Color statusBg = isDone
         ? AppColors.sageLight
         : isMissed
-        ? AppColors.dangerTint
-        : isDue
-        ? AppColors.lilac
-        : AppColors.canvas;
+            ? AppColors.dangerTint
+            : isDue
+                ? AppColors.lilac
+                : AppColors.canvas;
 
     return Container(
       padding: const EdgeInsets.all(13),
@@ -220,12 +218,12 @@ class HomeRitualRow extends StatelessWidget {
         ),
         boxShadow: isNextUpcoming
             ? [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.055),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ]
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.055),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
             : null,
       ),
       child: Row(
@@ -347,7 +345,7 @@ class _DoseActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDone = status == DoseStatus.taken;
 
-    final isUpcoming = status == DoseStatus.upcoming;
+    // final isUpcoming = status == DoseStatus.upcoming;
 
     final isSkipped = status == DoseStatus.skipped;
 
@@ -370,14 +368,14 @@ class _DoseActionButton extends StatelessWidget {
     final foreground = isDone
         ? AppColors.success
         : isSkipped
-        ? AppColors.muted
-        : AppColors.white;
+            ? AppColors.muted
+            : AppColors.white;
 
     final background = isDone
         ? AppColors.sageLight
         : isSkipped
-        ? AppColors.canvas
-        : AppColors.primary;
+            ? AppColors.canvas
+            : AppColors.primary;
 
     return Material(
       color: background,

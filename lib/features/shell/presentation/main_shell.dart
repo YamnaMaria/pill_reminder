@@ -1,11 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:pill_reminder/core/notifications/index.dart';
-import 'package:pill_reminder/core/routing/app_routes.dart';
-import 'package:pill_reminder/core/state/app_store.dart';
-import 'package:pill_reminder/core/theme/index.dart';
-import 'package:pill_reminder/core/widgets/index.dart';
+import 'package:pill_reminder/core/index.dart';
 import 'package:pill_reminder/features/health/index.dart';
 import 'package:pill_reminder/features/home/index.dart';
 import 'package:pill_reminder/features/insights/index.dart';

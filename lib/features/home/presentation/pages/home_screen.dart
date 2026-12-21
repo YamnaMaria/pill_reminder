@@ -192,8 +192,8 @@ class HomeScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              AppText.label.ink.heavy('DAILY TIMELINE',
-                                  letterSpacing: 1),
+                              AppText.label.ink
+                                  .heavy('DAILY TIMELINE', letterSpacing: 1),
                               AppText.helper.muted(
                                   '$takenCount of $doseCount doses completed'),
                             ],
@@ -228,33 +228,30 @@ class HomeScreen extends StatelessWidget {
                       )
                     else
                       for (var i = 0; i < scheduleItems.length; i++) ...[
-                            if (i > 0) const AppGap.vertical(10),
-                            HomeRitualRow(
-                              time: scheduleItems[i]
-                                  .time
-                                  .format(context)
-                                  .split(' ')
-                                  .first,
-                              period: scheduleItems[i]
-                                  .time
-                                  .period
-                                  .name
-                                  .toUpperCase(),
-                              title: scheduleItems[i].medicine.name,
-                              subtitle:
-                                  '${scheduleItems[i].medicine.dosage} · ${scheduleItems[i].medicine.type}',
-                              typeSpec: scheduleItems[i].medicine.typeSpec,
-                              status: scheduleItems[i].status,
-                              isNextUpcoming: i == nextUpcomingIndex,
-                              onTap: () => _toggleDose(
-                                context,
-                                store: store,
-                                medicine: scheduleItems[i].medicine,
-                                slot: scheduleItems[i].slotIndex,
-                                currentlyTaken:
-                                    scheduleItems[i].status == DoseStatus.taken,
-                              ),
-                            ),
+                        if (i > 0) const AppGap.vertical(10),
+                        HomeRitualRow(
+                          time: scheduleItems[i]
+                              .time
+                              .format(context)
+                              .split(' ')
+                              .first,
+                          period:
+                              scheduleItems[i].time.period.name.toUpperCase(),
+                          title: scheduleItems[i].medicine.name,
+                          subtitle:
+                              '${scheduleItems[i].medicine.dosage} · ${scheduleItems[i].medicine.type}',
+                          typeSpec: scheduleItems[i].medicine.typeSpec,
+                          status: scheduleItems[i].status,
+                          isNextUpcoming: i == nextUpcomingIndex,
+                          onTap: () => _toggleDose(
+                            context,
+                            store: store,
+                            medicine: scheduleItems[i].medicine,
+                            slot: scheduleItems[i].slotIndex,
+                            currentlyTaken:
+                                scheduleItems[i].status == DoseStatus.taken,
+                          ),
+                        ),
                       ],
                   ],
                 ),

@@ -7,7 +7,7 @@ import 'package:pill_reminder/features/water/domain/hydration_schedule.dart';
 enum ScheduleDeliveryMode {
   exactAllowWhileIdle,
   alarmClock,
-  inexactAllowWhileIdle
+  inexactAllowWhileIdle,
 }
 
 class ScheduledNotificationSpec {
@@ -33,9 +33,15 @@ class ScheduledNotificationSpec {
 }
 
 class NotificationActionSpec {
-  const NotificationActionSpec({required this.id, required this.label});
+  const NotificationActionSpec({
+    required this.id,
+    required this.label,
+    this.showsUserInterface = false,
+  });
+
   final String id;
   final String label;
+  final bool showsUserInterface;
 }
 
 class MedicineScheduleInput {
@@ -86,6 +92,7 @@ class ScheduleEngineInput {
     this.canScheduleExactAlarms = true,
     this.mutedWaterSlots = const {},
     this.waterMutedToday = false,
+    this.waterUnit = 'glasses',
   });
 
   final DateTime now;
@@ -110,20 +117,25 @@ class ScheduleEngineInput {
   final bool canScheduleExactAlarms;
   final Set<String> mutedWaterSlots;
   final bool waterMutedToday;
+  final String waterUnit;
 }
 
 class SchedulePlan {
-  const SchedulePlan({required this.specs, required this.reconcileHash});
+  const SchedulePlan({
+    required this.specs,
+    required this.reconcileHash,
+  });
 
   final List<ScheduledNotificationSpec> specs;
   final String reconcileHash;
 }
 
 /// Pure, unit-testable schedule engine.
+///
 /// Computes deterministic IDs for:
-/// - Water (7 days, inexactAllowWhileIdle, skipping today if 100% goal met)
-/// - Pills (14 days, exactAllowWhileIdle / alarmClock, + T+15m & T+45m follow-ups)
-/// - Engagement & BMI (IDs 100–9,999 with strict frequency caps)
+/// - Water: 7 days, inexactAllowWhileIdle.
+/// - Pills: 14 days, exactAllowWhileIdle / alarmClock, with follow-ups.
+/// - Engagement and BMI reminders.
 class ScheduleEngine {
   const ScheduleEngine();
 
@@ -131,33 +143,101 @@ class ScheduleEngine {
   static const int pillDaysWindow = 14;
 
   static const pillActions = [
-    NotificationActionSpec(id: 'pill_taken', label: 'Mark Taken'),
-    NotificationActionSpec(id: 'pill_snooze', label: 'Snooze 10m'),
-    NotificationActionSpec(id: 'pill_skip', label: 'Skip'),
+    NotificationActionSpec(
+      id: 'pill_taken',
+      label: 'Mark Taken',
+    ),
+    NotificationActionSpec(
+      id: 'pill_snooze',
+      label: 'Snooze 10m',
+    ),
+    NotificationActionSpec(
+      id: 'pill_skip',
+      label: 'Skip',
+    ),
   ];
 
+  // Kept for compatibility with any existing references.
+  // Water reminders created by the engine use unit-aware actions instead.
   static const waterActions = [
-    NotificationActionSpec(id: 'water_add_250', label: '+250ml'),
-    NotificationActionSpec(id: 'water_snooze', label: 'Snooze'),
+    NotificationActionSpec(
+      id: 'water_add_250',
+      label: '+250ml',
+    ),
+    NotificationActionSpec(
+      id: 'water_snooze',
+      label: 'Snooze',
+    ),
+  ];
+
+  static const lowStockActions = [
+    NotificationActionSpec(
+      id: 'open_low_stock',
+      label: 'View Medicine',
+      showsUserInterface: true,
+    ),
+  ];
+
+  static const bmiActions = [
+    NotificationActionSpec(
+      id: 'open_bmi',
+      label: 'Log Weight',
+      showsUserInterface: true,
+    ),
+  ];
+
+  static const missedSummaryActions = [
+    NotificationActionSpec(
+      id: 'open_missed_summary',
+      label: 'Review Doses',
+      showsUserInterface: true,
+    ),
+  ];
+
+  static const dailyOverviewActions = [
+    NotificationActionSpec(
+      id: 'open_today',
+      label: 'View Today',
+      showsUserInterface: true,
+    ),
+  ];
+
+  static const engagementActions = [
+    NotificationActionSpec(
+      id: 'open_engagement',
+      label: 'Open App',
+      showsUserInterface: true,
+    ),
   ];
 
   SchedulePlan buildPlan(ScheduleEngineInput input) {
     final specs = <ScheduledNotificationSpec>[];
-    final today = DateTime(input.now.year, input.now.month, input.now.day);
+    final today = DateTime(
+      input.now.year,
+      input.now.month,
+      input.now.day,
+    );
 
     if (input.medicineRemindersEnabled) {
       specs.addAll(_buildPillSpecs(input, today));
     }
+
     if (input.waterRemindersEnabled) {
       specs.addAll(_buildWaterSpecs(input));
     }
+
     if (input.healthEngagementEnabled) {
       specs.addAll(_buildEngagementSpecs(input, today));
     }
 
     specs.sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+
     final hash = _computeHash(input, specs);
-    return SchedulePlan(specs: specs, reconcileHash: hash);
+
+    return SchedulePlan(
+      specs: specs,
+      reconcileHash: hash,
+    );
   }
 
   List<ScheduledNotificationSpec> _buildPillSpecs(
@@ -165,13 +245,16 @@ class ScheduleEngine {
     DateTime today,
   ) {
     final result = <ScheduledNotificationSpec>[];
+
     for (final med in input.medicines) {
       if (med.times.isEmpty) continue;
+
       final primaryMode = !input.canScheduleExactAlarms
           ? ScheduleDeliveryMode.inexactAllowWhileIdle
           : (med.isCritical
               ? ScheduleDeliveryMode.alarmClock
               : ScheduleDeliveryMode.exactAllowWhileIdle);
+
       final followupMode = input.canScheduleExactAlarms
           ? ScheduleDeliveryMode.exactAllowWhileIdle
           : ScheduleDeliveryMode.inexactAllowWhileIdle;
@@ -184,15 +267,17 @@ class ScheduleEngine {
           final isResolvedToday = dayOffset == 0 &&
               (med.takenSlotsToday.contains(slot) ||
                   med.skippedSlotsToday.contains(slot));
+
           if (isResolvedToday) continue;
 
-          final t = med.times[slot];
+          final time = med.times[slot];
+
           final scheduledAt = DateTime(
             day.year,
             day.month,
             day.day,
-            t.hour,
-            t.minute,
+            time.hour,
+            time.minute,
           );
 
           final payload = NotificationPayload(
@@ -216,10 +301,10 @@ class ScheduleEngine {
                 ),
                 channelId: NotificationIds.channelPillCritical,
                 scheduledAt: scheduledAt,
-                title: 'Time for ${med.name}',
+                title: 'Time for your medicine',
                 body: med.dosage.isNotEmpty
-                    ? '${med.dosage} — Tap to mark taken'
-                    : 'Tap to mark taken',
+                    ? '${med.name} • ${med.dosage}. Tap to record your dose.'
+                    : '${med.name}. Tap to record your dose.',
                 payload: payload,
                 deliveryMode: primaryMode,
                 actions: pillActions,
@@ -227,8 +312,11 @@ class ScheduleEngine {
             );
           }
 
-          // T+15m follow-up
-          final followup15 = scheduledAt.add(const Duration(minutes: 15));
+          // T+15m follow-up.
+          final followup15 = scheduledAt.add(
+            const Duration(minutes: 15),
+          );
+
           if (followup15.isAfter(input.now)) {
             result.add(
               ScheduledNotificationSpec(
@@ -240,8 +328,9 @@ class ScheduleEngine {
                 ),
                 channelId: NotificationIds.channelPillFollowup,
                 scheduledAt: followup15,
-                title: 'Did you forget your ${med.name}?',
-                body: 'Tap to mark taken or snooze.',
+                title: 'Did you take ${med.name}?',
+                body:
+                    'Your dose is still waiting to be logged. Update your medicine record when ready.',
                 payload: NotificationPayload(
                   type: 'pill_followup',
                   medicineId: med.id,
@@ -257,8 +346,11 @@ class ScheduleEngine {
             );
           }
 
-          // T+45m final nudge
-          final followup45 = scheduledAt.add(const Duration(minutes: 45));
+          // T+45m final nudge.
+          final followup45 = scheduledAt.add(
+            const Duration(minutes: 45),
+          );
+
           if (followup45.isAfter(input.now)) {
             result.add(
               ScheduledNotificationSpec(
@@ -270,9 +362,9 @@ class ScheduleEngine {
                 ),
                 channelId: NotificationIds.channelPillFollowup,
                 scheduledAt: followup45,
-                title: 'Last reminder: ${med.name}',
+                title: 'Reminder: ${med.name}',
                 body:
-                    'Log your ${med.name} dose here before it is marked missed.',
+                    'Your scheduled dose has not been recorded yet. Please update your dose status.',
                 payload: NotificationPayload(
                   type: 'pill_followup',
                   medicineId: med.id,
@@ -290,13 +382,21 @@ class ScheduleEngine {
         }
       }
     }
+
     return result;
+  }
+
+  String _waterAmountLabel(ScheduleEngineInput input) {
+    return input.waterUnit == 'glasses'
+        ? '1 glass'
+        : '${input.waterGlassMl} ml';
   }
 
   List<ScheduledNotificationSpec> _buildWaterSpecs(
     ScheduleEngineInput input,
   ) {
     final result = <ScheduledNotificationSpec>[];
+
     final slots = HydrationSchedule.generate(
       now: input.now,
       wakeTime: input.wakeTime,
@@ -305,29 +405,39 @@ class ScheduleEngine {
       mutedSlots: input.mutedWaterSlots,
       goalMetToday: input.waterGoalMetToday || input.waterMutedToday,
     );
+
     for (final slot in slots) {
-      result.add(ScheduledNotificationSpec(
-        id: slot.id,
-        channelId: NotificationIds.channelWaterReminders,
-        scheduledAt: slot.time,
-        title: 'Hydration check-in',
-        body: 'Time for a glass of water (+${input.waterGlassMl} ml).',
-        payload: NotificationPayload(
-          type: 'water',
-          dayOffset: slot.dayOffset,
-          dayKey: dateKey(slot.time),
-          amountMl: input.waterGlassMl,
-        ),
-        deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
-        actions: [
-          NotificationActionSpec(
-            id: 'water_add_250',
-            label: '+${input.waterGlassMl} ml',
+      result.add(
+        ScheduledNotificationSpec(
+          id: slot.id,
+          channelId: NotificationIds.channelWaterReminders,
+          scheduledAt: slot.time,
+          title: 'Time for a little hydration',
+          body:
+              'Add ${_waterAmountLabel(input)} to keep your daily goal on track.',
+          payload: NotificationPayload(
+            type: 'water',
+            dayOffset: slot.dayOffset,
+            dayKey: dateKey(slot.time),
+            amountMl: input.waterGlassMl,
           ),
-          const NotificationActionSpec(id: 'water_snooze', label: 'Snooze'),
-        ],
-      ));
+          deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
+          actions: [
+            NotificationActionSpec(
+              id: 'water_add_250',
+              label: input.waterUnit == 'glasses'
+                  ? '+1 Glass'
+                  : '+${input.waterGlassMl} ml',
+            ),
+            const NotificationActionSpec(
+              id: 'water_snooze',
+              label: 'Snooze 20m',
+            ),
+          ],
+        ),
+      );
     }
+
     return result;
   }
 
@@ -338,16 +448,21 @@ class ScheduleEngine {
     final result = <ScheduledNotificationSpec>[];
     final wake = _parseHm(input.wakeTime, fallbackHour: 8);
 
-    // 1. Starter onboarding nudges if no medicines and water reminders not yet used
+    // 1. Starter onboarding nudges.
     final hasAnyMedicines = input.medicines.isNotEmpty;
+
     if (!hasAnyMedicines && !input.waterRemindersEnabled) {
       final nudgeOffsets = [
         (id: NotificationIds.onboardingNudge24h, hours: 24),
         (id: NotificationIds.onboardingNudgeDay3, hours: 72),
         (id: NotificationIds.onboardingNudgeDay7, hours: 168),
       ];
+
       for (final nudge in nudgeOffsets) {
-        final at = input.firstLaunchAt.add(Duration(hours: nudge.hours));
+        final at = input.firstLaunchAt.add(
+          Duration(hours: nudge.hours),
+        );
+
         if (at.isAfter(input.now)) {
           result.add(
             ScheduledNotificationSpec(
@@ -359,21 +474,33 @@ class ScheduleEngine {
                   'Set your first pill or water reminder so you never miss a dose.',
               payload: const NotificationPayload(type: 'engagement'),
               deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
+              actions: engagementActions,
             ),
           );
         }
       }
     }
 
-    // 2. Inactivity nudges (3d, 7d, 14d from lastActiveAt, then auto-pause)
+    // 2. Inactivity nudges.
     final inactivitySteps = [
       (id: NotificationIds.inactivityDay3, days: 3),
       (id: NotificationIds.inactivityDay7, days: 7),
       (id: NotificationIds.inactivityDay14, days: 14),
     ];
+
     for (final step in inactivitySteps) {
-      final at = input.lastActiveAt.add(Duration(days: step.days));
-      final atMorning = DateTime(at.year, at.month, at.day, 10, 0);
+      final at = input.lastActiveAt.add(
+        Duration(days: step.days),
+      );
+
+      final atMorning = DateTime(
+        at.year,
+        at.month,
+        at.day,
+        10,
+        0,
+      );
+
       if (atMorning.isAfter(input.now)) {
         result.add(
           ScheduledNotificationSpec(
@@ -385,12 +512,13 @@ class ScheduleEngine {
                 "Haven't seen you in ${step.days} days—check your medicine & water progress.",
             payload: const NotificationPayload(type: 'engagement'),
             deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
+            actions: engagementActions,
           ),
         );
       }
     }
 
-    // 3. Missed multiple doses summary (next morning once/day)
+    // 3. Missed multiple doses summary.
     if (input.missedYesterdayCount >= 2 && !input.missedSummarySentToday) {
       final morning = DateTime(
         today.year,
@@ -399,6 +527,7 @@ class ScheduleEngine {
         wake.$1,
         wake.$2,
       ).add(const Duration(minutes: 15));
+
       if (morning.isAfter(input.now)) {
         result.add(
           ScheduledNotificationSpec(
@@ -408,16 +537,20 @@ class ScheduleEngine {
             title: 'Yesterday’s dose summary',
             body:
                 'You missed ${input.missedYesterdayCount} doses yesterday. Review and adjust your schedule.',
-            payload: const NotificationPayload(type: 'missed_summary'),
+            payload: const NotificationPayload(
+              type: 'missed_summary',
+            ),
             deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
+            actions: missedSummaryActions,
           ),
         );
       }
     }
 
-    // 4. Weekly BMI / Weight Check-In (never daily!)
+    // 4. Weekly BMI / Weight Check-In.
     if (input.bmiWeeklyCheckInEnabled) {
       final anchor = input.lastWeightLogAt ?? input.firstLaunchAt;
+
       var nextBmi = DateTime(
         anchor.year,
         anchor.month,
@@ -425,6 +558,7 @@ class ScheduleEngine {
         10,
         0,
       ).add(const Duration(days: 7));
+
       if (!nextBmi.isAfter(input.now)) {
         nextBmi = DateTime(
           today.year,
@@ -434,26 +568,36 @@ class ScheduleEngine {
           0,
         ).add(const Duration(days: 7));
       }
+
       result.add(
         ScheduledNotificationSpec(
           id: NotificationIds.bmiWeeklyCheckIn,
           channelId: NotificationIds.channelHealthEngagement,
           scheduledAt: nextBmi,
-          title: 'Weekly health check-in',
-          body: 'Update your weight to keep your BMI & water goal accurate.',
+          title: 'Your weekly health check-in',
+          body:
+              'Ready to update your weight? Keep your health records up to date.',
           payload: const NotificationPayload(type: 'bmi_checkin'),
           deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
+          actions: bmiActions,
         ),
       );
     }
 
-    // 5. Low-stock pill alert (<= 5 pills/days left, max once/day)
+    // 5. Low-stock pill alert.
     if (!input.lowStockSentToday) {
       final lowMeds = input.medicines
-          .where((m) => m.stock != null && m.stock! > 0 && m.stock! <= 5)
+          .where(
+            (medicine) =>
+                medicine.stock != null &&
+                medicine.stock! > 0 &&
+                medicine.stock! <= 5,
+          )
           .toList();
+
       if (lowMeds.isNotEmpty) {
         final first = lowMeds.first;
+
         final at = DateTime(
           today.year,
           today.month,
@@ -461,31 +605,36 @@ class ScheduleEngine {
           wake.$1,
           wake.$2,
         ).add(const Duration(minutes: 30));
+
         final fireAt = at.isAfter(input.now)
             ? at
             : input.now.add(const Duration(minutes: 2));
+
         result.add(
           ScheduledNotificationSpec(
             id: NotificationIds.lowStockAlert,
             channelId: NotificationIds.channelHealthEngagement,
             scheduledAt: fireAt,
             title: 'Running low on ${first.name}',
-            body: '${first.stock} left. Time to refill!',
+            body:
+                '${first.stock} remaining. Check your medicine stock before your next refill.',
             payload: NotificationPayload(
               type: 'low_stock',
               medicineId: first.id,
             ),
             deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
+            actions: lowStockActions,
           ),
         );
       }
     }
 
-    // 6. Morning Daily Overview (next wakeTime)
+    // 6. Morning Daily Overview.
     final totalDoses = input.medicines.fold<int>(
       0,
-      (sum, m) => sum + m.times.length,
+      (sum, medicine) => sum + medicine.times.length,
     );
+
     if (totalDoses > 0 || input.waterRemindersEnabled) {
       var nextMorning = DateTime(
         today.year,
@@ -494,10 +643,15 @@ class ScheduleEngine {
         wake.$1,
         wake.$2,
       );
+
       if (!nextMorning.isAfter(input.now)) {
-        nextMorning = nextMorning.add(const Duration(days: 1));
+        nextMorning = nextMorning.add(
+          const Duration(days: 1),
+        );
       }
+
       final liters = (input.waterTargetMl / 1000).toStringAsFixed(1);
+
       result.add(
         ScheduledNotificationSpec(
           id: NotificationIds.morningDailyOverview,
@@ -506,8 +660,11 @@ class ScheduleEngine {
           title: 'Good morning — Today’s plan',
           body:
               '$totalDoses ${totalDoses == 1 ? 'pill' : 'pills'} scheduled • Water goal ${liters}L.',
-          payload: const NotificationPayload(type: 'daily_overview'),
+          payload: const NotificationPayload(
+            type: 'daily_overview',
+          ),
           deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
+          actions: dailyOverviewActions,
         ),
       );
     }
@@ -541,8 +698,11 @@ class ScheduleEngine {
       ..write(input.wakeTime)
       ..write('|')
       ..write(input.sleepTime)
+      ..write('|')
       ..write(input.mutedWaterSlots.toList()..sort())
       ..write(input.waterMutedToday)
+      ..write('|')
+      ..write(input.waterUnit)
       ..write('|')
       ..write(input.healthEngagementEnabled)
       ..write('|')
@@ -550,22 +710,45 @@ class ScheduleEngine {
       ..write('|')
       ..write(specs.length);
 
-    for (final s in specs) {
+    for (final spec in specs) {
       buf
         ..write(';')
-        ..write(s.id)
+        ..write(spec.id)
         ..write('@')
-        ..write(s.scheduledAt.millisecondsSinceEpoch)
+        ..write(spec.scheduledAt.millisecondsSinceEpoch)
         ..write(':')
-        ..write(s.deliveryMode.index);
+        ..write(spec.deliveryMode.index)
+        ..write(':')
+        ..write(spec.title)
+        ..write(':')
+        ..write(spec.body)
+        ..write(':')
+        ..write(spec.payload.encode())
+        ..write(':')
+        ..write(
+          spec.actions
+              .map(
+                (action) =>
+                    '${action.id}=${action.label}:${action.showsUserInterface}',
+              )
+              .join(','),
+        );
     }
+
     return buf.toString();
   }
 
-  (int, int) _parseHm(String raw, {required int fallbackHour}) {
+  (int, int) _parseHm(
+    String raw, {
+    required int fallbackHour,
+  }) {
     final parts = raw.split(':');
-    final h = int.tryParse(parts.first) ?? fallbackHour;
-    final m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
-    return (h.clamp(0, 23), m.clamp(0, 59));
+    final hour = int.tryParse(parts.first) ?? fallbackHour;
+    final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+
+    return (
+      hour.clamp(0, 23),
+      minute.clamp(0, 59),
+    );
   }
 }

@@ -64,10 +64,7 @@ class AppPageHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (compact)
-                    AppText.title(title)
-                  else
-                    AppText.display(title),
+                  if (compact) AppText.title(title) else AppText.display(title),
                   if (subtitle != null) ...[
                     AppGap.vertical(subtitleGap),
                     AppText.bodySmall.muted(subtitle!),

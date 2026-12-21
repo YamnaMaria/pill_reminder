@@ -46,9 +46,10 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog>
     _goalMl = t.dailyGoalMl;
     _wakeTime = _parseTime(store.wakeTime, fallbackHour: 7);
     _sleepTime = _parseTime(store.sleepTime, fallbackHour: 22);
-    _intervalMinutes = _intervalOptions.contains(store.waterReminderIntervalMinutes)
-        ? store.waterReminderIntervalMinutes
-        : 60;
+    _intervalMinutes =
+        _intervalOptions.contains(store.waterReminderIntervalMinutes)
+            ? store.waterReminderIntervalMinutes
+            : 60;
 
     _glassController = TextEditingController(text: '$_glassSize');
     _glassesGoalController = TextEditingController(text: '$_goalGlasses');
@@ -74,7 +75,9 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog>
   TimeOfDay _parseTime(String raw, {required int fallbackHour}) {
     final parts = raw.split(':');
     final h = (int.tryParse(parts.first) ?? fallbackHour).clamp(0, 23).toInt();
-    final m = (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0).clamp(0, 59).toInt();
+    final m = (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0)
+        .clamp(0, 59)
+        .toInt();
     return TimeOfDay(hour: h, minute: m);
   }
 
@@ -148,9 +151,8 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog>
     final goalMl = _read(_mlGoalController);
     final start = _wakeTime.hour * 60 + _wakeTime.minute;
     final end = _sleepTime.hour * 60 + _sleepTime.minute;
-    final targetMl = _selectedUnit == WaterUnit.glasses
-        ? glassSize * goalGlasses
-        : goalMl;
+    final targetMl =
+        _selectedUnit == WaterUnit.glasses ? glassSize * goalGlasses : goalMl;
     final valid = glassSize >= 50 &&
         glassSize <= 1000 &&
         goalGlasses >= 1 &&
@@ -180,7 +182,8 @@ class _WaterSettingsDialogState extends State<WaterSettingsDialog>
       if (AppStore.instance.preferences['waterReminders'] ?? true) {
         final allowed = await PermissionGate.ensureWaterReminderAccess(
           context,
-          reason: 'Allow notifications to keep your hydration reminders active.',
+          reason:
+              'Allow notifications to keep your hydration reminders active.',
         );
         if (!allowed) return;
       }

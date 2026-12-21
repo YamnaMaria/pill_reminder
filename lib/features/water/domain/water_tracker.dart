@@ -23,8 +23,9 @@ class WaterTracker {
   int get remainingMl =>
       (_store.targetMl - _store.waterMl).clamp(0, _store.targetMl).toInt();
   double get glassesConsumed => _store.waterGlasses;
-  double get glassesRemaining =>
-      (goalGlasses - glassesConsumed).clamp(0.0, goalGlasses.toDouble()).toDouble();
+  double get glassesRemaining => (goalGlasses - glassesConsumed)
+      .clamp(0.0, goalGlasses.toDouble())
+      .toDouble();
   double get progress => _store.waterProgress;
 
   String formatGlasses(double value) => WaterFormat.number(value, decimals: 1);

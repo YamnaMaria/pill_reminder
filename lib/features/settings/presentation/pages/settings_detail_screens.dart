@@ -219,10 +219,10 @@ class _MedicationSettingsScreenState extends State<MedicationSettingsScreen>
           listenable: AppStore.instance,
           builder: (context, _) {
             final s = AppStore.instance;
-            final snoozeValue = const [5, 10, 15, 30]
-                    .contains(s.medicineSnoozeMinutes)
-                ? s.medicineSnoozeMinutes
-                : 10;
+            final snoozeValue =
+                const [5, 10, 15, 30].contains(s.medicineSnoozeMinutes)
+                    ? s.medicineSnoozeMinutes
+                    : 10;
             return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -317,7 +317,9 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen>
   TimeOfDay _parseHm(String raw, {required int fallbackHour}) {
     final parts = raw.split(':');
     final h = (int.tryParse(parts.first) ?? fallbackHour).clamp(0, 23).toInt();
-    final m = (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0).clamp(0, 59).toInt();
+    final m = (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0)
+        .clamp(0, 59)
+        .toInt();
     return TimeOfDay(hour: h, minute: m);
   }
 
@@ -358,8 +360,8 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen>
     final nextInterval = interval ?? store.waterReminderIntervalMinutes;
     final start = _parseHm(nextWake, fallbackHour: 7);
     final end = _parseHm(nextSleep, fallbackHour: 22);
-    final minutes = (end.hour * 60 + end.minute) -
-        (start.hour * 60 + start.minute);
+    final minutes =
+        (end.hour * 60 + end.minute) - (start.hour * 60 + start.minute);
     if (minutes < 120) {
       AppToast.error(context,
           'Sleep time must be later than wake-up time with at least a 2-hour window.');
@@ -409,8 +411,9 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen>
                 ? s.waterReminderIntervalMinutes
                 : 60;
             final remindersCount = _estimatedReminders(s);
-            final glassesCount =
-                s.glassMl > 0 ? (s.targetMl / s.glassMl).round() : s.goalGlasses;
+            final glassesCount = s.glassMl > 0
+                ? (s.targetMl / s.glassMl).round()
+                : s.goalGlasses;
 
             return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -481,7 +484,8 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen>
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  AppText.label.water.bold('HYDRATION PLAN SUMMARY'),
+                                  AppText.label.water
+                                      .bold('HYDRATION PLAN SUMMARY'),
                                   const AppGap.xs(),
                                   AppText.bodySmall.ink(
                                     'Goal: ${s.targetMl} ml ($glassesCount × ${s.glassMl} ml)',

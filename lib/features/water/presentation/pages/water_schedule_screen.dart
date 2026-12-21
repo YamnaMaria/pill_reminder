@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:pill_reminder/core/state/app_store.dart';
 import 'package:pill_reminder/core/theme/index.dart';
@@ -6,7 +5,6 @@ import 'package:pill_reminder/core/widgets/index.dart';
 import 'package:pill_reminder/core/utils/date_keys.dart';
 import 'package:pill_reminder/features/water/index.dart';
 import 'package:pill_reminder/features/water/presentation/widgets/water_settings_dialog.dart';
-
 
 class WaterScheduleScreen extends StatelessWidget {
   const WaterScheduleScreen({super.key});
@@ -45,14 +43,12 @@ class WaterScheduleScreen extends StatelessWidget {
             intervalMinutes: store.waterReminderIntervalMinutes,
           );
 
-          final goalMet =
-              store.targetMl > 0 && store.waterMl >= store.targetMl;
+          final goalMet = store.targetMl > 0 && store.waterMl >= store.targetMl;
 
-          final todayMuted =
-              store.muteWaterTodayDate == dateKey(now);
+          final todayMuted = store.muteWaterTodayDate == dateKey(now);
 
           final futureSlots =
-          allSlots.where((slot) => slot.isAfter(now)).toList();
+              allSlots.where((slot) => slot.isAfter(now)).toList();
 
           final permanentlyMutedFuture = futureSlots.where((slot) {
             return store.mutedWaterSlots.contains(
@@ -60,29 +56,25 @@ class WaterScheduleScreen extends StatelessWidget {
             );
           }).length;
 
-          final muted = todayMuted
-              ? futureSlots.length
-              : permanentlyMutedFuture;
+          final muted =
+              todayMuted ? futureSlots.length : permanentlyMutedFuture;
 
           final active = goalMet || todayMuted
               ? 0
               : futureSlots.length - permanentlyMutedFuture;
 
-          final upcomingSlots = (goalMet || todayMuted
-              ? <DateTime>[]
-              : allSlots)
-              .where((slot) =>
-          slot.isAfter(now) &&
-              !store.mutedWaterSlots.contains(
-                HydrationSchedule.keyFor(slot),
-              ))
-              .toList();
+          final upcomingSlots =
+              (goalMet || todayMuted ? <DateTime>[] : allSlots)
+                  .where((slot) =>
+                      slot.isAfter(now) &&
+                      !store.mutedWaterSlots.contains(
+                        HydrationSchedule.keyFor(slot),
+                      ))
+                  .toList();
 
-          final upcoming =
-          upcomingSlots.isEmpty ? null : upcomingSlots.first;
+          final upcoming = upcomingSlots.isEmpty ? null : upcomingSlots.first;
 
-          final window =
-              '${formatDisplayTime(store.wakeTime)} – '
+          final window = '${formatDisplayTime(store.wakeTime)} – '
               '${formatDisplayTime(store.sleepTime)}';
 
           return AppPadding.screen(
@@ -97,7 +89,6 @@ class WaterScheduleScreen extends StatelessWidget {
                   actionIcon: Icons.settings,
                   onAction: () => _showWaterSettings(context),
                 ),
-
 
                 const AppGap.lg(),
 
@@ -131,14 +122,12 @@ class WaterScheduleScreen extends StatelessWidget {
                             label: todayMuted
                                 ? 'Paused'
                                 : goalMet
-                                ? 'Completed'
-                                : 'Active',
+                                    ? 'Completed'
+                                    : 'Active',
                           ),
                         ],
                       ),
-
                       const AppGap.lg(),
-
                       Row(
                         children: [
                           Expanded(
@@ -164,12 +153,9 @@ class WaterScheduleScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-
                       const AppGap.lg(),
                       const AppDivider(),
-
                       const AppGap.md(),
-
                       Row(
                         children: [
                           AppIcon(
@@ -185,9 +171,7 @@ class WaterScheduleScreen extends StatelessWidget {
                           AppText.bodySmall.ink.bold(window),
                         ],
                       ),
-
                       const AppGap.sm(),
-
                       Row(
                         children: [
                           AppIcon(
@@ -266,7 +250,7 @@ class WaterScheduleScreen extends StatelessWidget {
                       icon: Icons.water_drop_outlined,
                       title: 'No reminders scheduled',
                       message:
-                      'Adjust your active window or reminder interval in Water Settings.',
+                          'Adjust your active window or reminder interval in Water Settings.',
                     ),
                   )
                 else
@@ -276,13 +260,11 @@ class WaterScheduleScreen extends StatelessWidget {
                         final slot = entry.value;
                         final slotKey = HydrationSchedule.keyFor(slot);
 
-                        final isMuted =
-                        store.mutedWaterSlots.contains(slotKey);
+                        final isMuted = store.mutedWaterSlots.contains(slotKey);
 
                         final isPast = !slot.isAfter(now);
 
-                        final isNext =
-                            upcoming != null && slot == upcoming;
+                        final isNext = upcoming != null && slot == upcoming;
 
                         return Column(
                           children: [
@@ -309,7 +291,6 @@ class WaterScheduleScreen extends StatelessWidget {
                                 }
                               },
                             ),
-
                             if (entry.key != allSlots.length - 1)
                               const AppDivider(),
                           ],
@@ -344,10 +325,10 @@ class _NextReminderCard extends StatelessWidget {
     final message = goalMet
         ? 'You have completed your daily hydration goal.'
         : todayMuted
-        ? 'Your reminders are paused for today.'
-        : upcoming == null
-        ? 'You have no more reminders today.'
-        : 'Your next hydration reminder is coming up.';
+            ? 'Your reminders are paused for today.'
+            : upcoming == null
+                ? 'You have no more reminders today.'
+                : 'Your next hydration reminder is coming up.';
 
     return AppCard.luxe(
       child: Row(
@@ -365,9 +346,7 @@ class _NextReminderCard extends StatelessWidget {
               size: 27,
             ),
           ),
-
           const AppGap.horizontal(14),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -377,22 +356,18 @@ class _NextReminderCard extends StatelessWidget {
                       ? 'REMINDER STATUS'
                       : 'UP NEXT',
                 ),
-
                 const AppGap.xs(),
-
                 AppText.title.ink(
                   upcoming == null
                       ? goalMet
-                      ? 'Goal completed'
-                      : todayMuted
-                      ? 'Reminders paused'
-                      : 'All caught up'
+                          ? 'Goal completed'
+                          : todayMuted
+                              ? 'Reminders paused'
+                              : 'All caught up'
                       : TimeOfDay.fromDateTime(upcoming!).format(context),
                   size: 22,
                 ),
-
                 const AppGap.xs(),
-
                 AppText.caption(
                   message,
                   color: AppColors.muted,
@@ -400,7 +375,6 @@ class _NextReminderCard extends StatelessWidget {
               ],
             ),
           ),
-
           if (upcoming != null && !goalMet && !todayMuted)
             Icon(
               Icons.arrow_forward_ios_rounded,
@@ -434,14 +408,11 @@ class _Metric extends StatelessWidget {
           color: AppColors.primary,
           size: 19,
         ),
-
         const AppGap.sm(),
-
         AppText.title.primary(
           value,
           size: 25,
         ),
-
         AppText.caption(
           label,
           color: AppColors.muted,
@@ -472,30 +443,27 @@ class _TimelineReminderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final canToggle =
-        !isPast &&
-            !goalMet &&
-            !temporarilyMuted;
+    final canToggle = !isPast && !goalMet && !temporarilyMuted;
 
     final status = isPast
         ? 'Sent'
         : goalMet
-        ? 'Goal met'
-        : temporarilyMuted
-        ? 'Muted today'
-        : isMuted
-        ? 'Muted'
-        : isNext
-        ? 'Next reminder'
-        : 'Scheduled';
+            ? 'Goal met'
+            : temporarilyMuted
+                ? 'Muted today'
+                : isMuted
+                    ? 'Muted'
+                    : isNext
+                        ? 'Next reminder'
+                        : 'Scheduled';
 
     final statusColor = isNext
         ? AppColors.primary
         : isMuted || temporarilyMuted
-        ? AppColors.muted
-        : isPast
-        ? AppColors.muted
-        : AppColors.primary;
+            ? AppColors.muted
+            : isPast
+                ? AppColors.muted
+                : AppColors.primary;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 13),
@@ -511,16 +479,12 @@ class _TimelineReminderRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(13),
             ),
             child: Icon(
-              isPast
-                  ? Icons.check_rounded
-                  : Icons.water_drop_outlined,
+              isPast ? Icons.check_rounded : Icons.water_drop_outlined,
               size: 19,
               color: statusColor,
             ),
           ),
-
           const AppGap.horizontal(12),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -528,9 +492,7 @@ class _TimelineReminderRow extends StatelessWidget {
                 AppText.body.ink.bold(
                   TimeOfDay.fromDateTime(time).format(context),
                 ),
-
                 const AppGap.xs(),
-
                 AppText.caption(
                   status,
                   color: statusColor,
@@ -538,12 +500,9 @@ class _TimelineReminderRow extends StatelessWidget {
               ],
             ),
           ),
-
           AppToggle(
             value: !isMuted,
-            onChanged: canToggle
-                ? (value) => onChanged(!value)
-                : null,
+            onChanged: canToggle ? (value) => onChanged(!value) : null,
           ),
         ],
       ),

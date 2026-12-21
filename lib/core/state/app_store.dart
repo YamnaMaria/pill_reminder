@@ -134,9 +134,7 @@ class AppStore extends ChangeNotifier {
       ? (goalGlasses <= 0
           ? 0.0
           : (waterGlasses / goalGlasses).clamp(0.0, 1.0).toDouble())
-      : (targetMl <= 0
-          ? 0.0
-          : (waterMl / targetMl).clamp(0.0, 1.0).toDouble());
+      : (targetMl <= 0 ? 0.0 : (waterMl / targetMl).clamp(0.0, 1.0).toDouble());
 
   Future<void> initialize() async {
     if (ready) return;
@@ -179,7 +177,8 @@ class AppStore extends ChangeNotifier {
     sleepTime = values['sleepTime'] ?? '22:00';
     final wakeMinutes = _clockMinutes(wakeTime);
     final sleepMinutes = _clockMinutes(sleepTime);
-    if (wakeMinutes == null || sleepMinutes == null ||
+    if (wakeMinutes == null ||
+        sleepMinutes == null ||
         sleepMinutes - wakeMinutes < 120) {
       wakeTime = '07:00';
       sleepTime = '22:00';
@@ -391,8 +390,12 @@ class AppStore extends ChangeNotifier {
     if (parts.length != 2) return null;
     final hour = int.tryParse(parts[0]);
     final minute = int.tryParse(parts[1]);
-    if (hour == null || minute == null ||
-        hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    if (hour == null ||
+        minute == null ||
+        hour < 0 ||
+        hour > 23 ||
+        minute < 0 ||
+        minute > 59) {
       return null;
     }
     return hour * 60 + minute;
@@ -675,9 +678,9 @@ class AppStore extends ChangeNotifier {
   /// Stores the selected glass quantity and its ml equivalent at log time.
   /// Supports fractional servings such as 0.5, 1.0 and 2.0 glasses.
   Future<void> addGlasses(
-      double glasses, {
-        bool triggerReconcile = true,
-      }) async {
+    double glasses, {
+    bool triggerReconcile = true,
+  }) async {
     _rolloverWaterDay();
 
     if (!glasses.isFinite || glasses <= 0) return;
@@ -707,7 +710,6 @@ class AppStore extends ChangeNotifier {
       await onScheduleDirty?.call();
     }
   }
-
 
   int entryMl(Map<String, dynamic> entry) {
     return _waterService.entryMillilitres(entry, glassSizeMl: glassMl);
@@ -808,13 +810,16 @@ class AppStore extends ChangeNotifier {
     final nextWake = wake ?? wakeTime;
     final nextSleep = sleep ?? sleepTime;
     if (nextInterval < 15 || nextInterval > 240) {
-      throw ArgumentError('Reminder interval must be between 15 and 240 minutes.');
+      throw ArgumentError(
+          'Reminder interval must be between 15 and 240 minutes.');
     }
     final startMinute = _clockMinutes(nextWake);
     final endMinute = _clockMinutes(nextSleep);
-    if (startMinute == null || endMinute == null ||
+    if (startMinute == null ||
+        endMinute == null ||
         endMinute - startMinute < 120) {
-      throw ArgumentError('Sleep time must be later than wake-up time with at least a 2-hour window.');
+      throw ArgumentError(
+          'Sleep time must be later than wake-up time with at least a 2-hour window.');
     }
     if (waterIntervalMinutes != null) {
       waterReminderIntervalMinutes = waterIntervalMinutes;
@@ -845,16 +850,23 @@ class AppStore extends ChangeNotifier {
   }) async {
     final start = _clockMinutes(wake);
     final end = _clockMinutes(sleep);
-    if (glass < 50 || glass > 1000 || glassesGoal < 1 || glassesGoal > 30 ||
+    if (glass < 50 ||
+        glass > 1000 ||
+        glassesGoal < 1 ||
+        glassesGoal > 30 ||
         (unit == 'milliliters' && (mlGoal < 250 || mlGoal > 10000)) ||
-        interval < 15 || interval > 240 || start == null || end == null) {
+        interval < 15 ||
+        interval > 240 ||
+        start == null ||
+        end == null) {
       throw ArgumentError('Invalid hydration settings.');
     }
     if (unit == 'glasses' && glass * glassesGoal > 10000) {
       throw ArgumentError('Daily glass goal cannot exceed 10000 ml.');
     }
     if (end - start < 120) {
-      throw ArgumentError('Your active reminder window must be at least 2 hours.');
+      throw ArgumentError(
+          'Your active reminder window must be at least 2 hours.');
     }
     await configureWater(
       glass: glass,
@@ -862,10 +874,14 @@ class AppStore extends ChangeNotifier {
           ? (mlGoal / glass).round().clamp(1, 30).toInt()
           : glassesGoal,
       goalMilliliters: unit == 'glasses' ? glass * glassesGoal : mlGoal,
-      unit: unit, notify: false, triggerSchedule: false,
+      unit: unit,
+      notify: false,
+      triggerSchedule: false,
     );
     await updateReminderSettings(
-      waterIntervalMinutes: interval, wake: wake, sleep: sleep,
+      waterIntervalMinutes: interval,
+      wake: wake,
+      sleep: sleep,
       triggerSchedule: false,
     );
     final scheduleCallback = onScheduleDirty;
@@ -881,8 +897,13 @@ class AppStore extends ChangeNotifier {
     if (!RegExp(r'^([01]\\d|2[0-3]):[0-5]\\d$').hasMatch(slot)) {
       throw ArgumentError.value(slot, 'slot');
     }
-    if (muted) { mutedWaterSlots.add(slot); } else { mutedWaterSlots.remove(slot); }
-    await _write('mutedWaterSlots', jsonEncode(mutedWaterSlots.toList()..sort()));
+    if (muted) {
+      mutedWaterSlots.add(slot);
+    } else {
+      mutedWaterSlots.remove(slot);
+    }
+    await _write(
+        'mutedWaterSlots', jsonEncode(mutedWaterSlots.toList()..sort()));
     notifyListeners();
     await onScheduleDirty?.call();
   }

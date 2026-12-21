@@ -39,7 +39,6 @@ class WaterService {
   }) =>
       entries.fold<double>(
         0,
-        (total, entry) =>
-            total + entryGlasses(entry, glassSizeMl: glassSizeMl),
+        (total, entry) => total + entryGlasses(entry, glassSizeMl: glassSizeMl),
       );
 }

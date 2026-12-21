@@ -135,7 +135,8 @@ class MedicineCard extends StatelessWidget {
                     color: AppColors.muted,
                   ),
                   const AppGap.horizontal(7),
-                  AppText.label.muted.semiBold('As needed · No fixed reminders'),
+                  AppText.label.muted
+                      .semiBold('As needed · No fixed reminders'),
                 ],
               ),
             ),

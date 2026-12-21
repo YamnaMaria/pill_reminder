@@ -8,30 +8,30 @@ class AppPadding extends Padding {
     required Widget child,
     super.key,
   }) : super(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.page,
-      AppSpacing.pageTop,
-      AppSpacing.page,
-      AppSpacing.pageBottom,
-    ),
-    child: child,
-  );
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            AppSpacing.pageTop,
+            AppSpacing.page,
+            AppSpacing.pageBottom,
+          ),
+          child: child,
+        );
 
   const AppPadding.card({
     required Widget child,
     super.key,
   }) : super(
-    padding: const EdgeInsets.all(
-      AppDimensions.cardPadding,
-    ),
-    child: child,
-  );
+          padding: const EdgeInsets.all(
+            AppDimensions.cardPadding,
+          ),
+          child: child,
+        );
 
   const AppPadding.custom({
     required super.padding,
     required Widget child,
     super.key,
   }) : super(
-    child: child,
-  );
+          child: child,
+        );
 }

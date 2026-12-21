@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-
 class WaterProgressPainter extends CustomPainter {
   const WaterProgressPainter({
     required this.progress,
@@ -21,8 +20,7 @@ class WaterProgressPainter extends CustomPainter {
       size.height / 2,
     );
 
-    final radius =
-        (math.min(size.width, size.height) - strokeWidth) / 2;
+    final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
 
     final rect = Rect.fromCircle(
       center: center,

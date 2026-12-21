@@ -19,10 +19,17 @@ import 'package:pill_reminder/features/water/domain/hydration_scheduler.dart';
 /// Top-level background entry point invoked by Android when a user taps a
 /// notification action button while the app is terminated.
 @pragma('vm:entry-point')
-Future<void> notificationTapBackground(NotificationResponse response) async {
+Future<void> notificationTapBackground(
+  NotificationResponse response,
+) async {
   WidgetsFlutterBinding.ensureInitialized();
+
   await AppStore.instance.initialize();
-  await NotificationService.instance.initialize(isBackgroundIsolate: true);
+
+  await NotificationService.instance.initialize(
+    isBackgroundIsolate: true,
+  );
+
   await NotificationService.instance.handleActionResponse(
     response,
     isBackgroundIsolate: true,
@@ -44,10 +51,12 @@ class NotificationRouteIntent {
 
 class NotificationService with WidgetsBindingObserver {
   NotificationService._();
+
   static final NotificationService instance = NotificationService._();
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
+
   final ScheduleEngine _engine = const ScheduleEngine();
 
   final ValueNotifier<NotificationRouteIntent?> routeIntent =
@@ -62,13 +71,15 @@ class NotificationService with WidgetsBindingObserver {
   bool _reconcileAgain = false;
   bool _reconcileAgainForce = false;
 
-  /// Optional foreground context hint so duplicate loud alerts can be suppressed
-  /// when the user is already viewing the exact screen.
+  /// Optional foreground context hint so duplicate loud alerts can be
+  /// suppressed when the user is already viewing the exact screen.
   int currentTabIndex = 0;
 
   Future<void> ensureTimeZoneInitialized() async {
     if (_tzInitialized) return;
+
     tz_data.initializeTimeZones();
+
     try {
       _timezoneName = await FlutterTimezone.getLocalTimezone();
       tz.setLocalLocation(tz.getLocation(_timezoneName));
@@ -76,22 +87,33 @@ class NotificationService with WidgetsBindingObserver {
       _timezoneName = 'UTC';
       tz.setLocalLocation(tz.UTC);
     }
+
     _tzInitialized = true;
   }
 
-  Future<void> initialize({bool isBackgroundIsolate = false}) {
+  Future<void> initialize({
+    bool isBackgroundIsolate = false,
+  }) {
     if (_initialized) return Future<void>.value();
+
     return _initFuture ??= _initializeInternal(
       isBackgroundIsolate: isBackgroundIsolate,
     );
   }
 
-  Future<void> _initializeInternal({required bool isBackgroundIsolate}) async {
+  Future<void> _initializeInternal({
+    required bool isBackgroundIsolate,
+  }) async {
     try {
       await ensureTimeZoneInitialized();
 
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-      const initSettings = InitializationSettings(android: androidInit);
+      const androidInit = AndroidInitializationSettings(
+        '@mipmap/ic_launcher',
+      );
+
+      const initSettings = InitializationSettings(
+        android: androidInit,
+      );
 
       await _plugin.initialize(
         initSettings,
@@ -103,16 +125,21 @@ class NotificationService with WidgetsBindingObserver {
         await _createAndroidChannels();
       }
 
-      HydrationScheduler.instance.configure(() => reconcile(force: true));
+      HydrationScheduler.instance.configure(
+        () => reconcile(force: true),
+      );
+
       AppStore.instance.onScheduleDirty =
           () => HydrationScheduler.instance.rebuild();
+
       if (!isBackgroundIsolate) {
         WidgetsBinding.instance.addObserver(this);
       }
+
       _initialized = true;
-      // Start scheduling immediately after initialization. Do not await this
-      // here: the first frame remains responsive while pill and water plans
-      // are reconciled together in the background.
+
+      // Start scheduling immediately after initialization.
+      // Do not await this here: the first frame remains responsive.
       if (!isBackgroundIsolate) {
         unawaited(reconcile(force: true));
       }
@@ -126,6 +153,7 @@ class NotificationService with WidgetsBindingObserver {
   Future<void> _createAndroidChannels() async {
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
+
     if (androidPlugin == null) return;
 
     await androidPlugin.createNotificationChannel(
@@ -177,11 +205,15 @@ class NotificationService with WidgetsBindingObserver {
   /// Must be called after the first frame so GoRouter / MainShell is mounted.
   Future<void> checkLaunchDetailsAfterFirstFrame() async {
     if (!_initialized) return;
+
     final details = await _plugin.getNotificationAppLaunchDetails();
+
     if (details != null &&
         details.didNotificationLaunchApp &&
         details.notificationResponse != null) {
-      await _onForegroundOrBackgroundTap(details.notificationResponse!);
+      await _onForegroundOrBackgroundTap(
+        details.notificationResponse!,
+      );
     }
   }
 
@@ -189,16 +221,23 @@ class NotificationService with WidgetsBindingObserver {
     NotificationResponse response,
   ) async {
     if (response.actionId != null && response.actionId!.isNotEmpty) {
-      await handleActionResponse(response, isBackgroundIsolate: false);
+      await handleActionResponse(
+        response,
+        isBackgroundIsolate: false,
+      );
       return;
     }
 
     final payload = NotificationPayload.decode(response.payload);
+
     if (payload == null) return;
+
     routeIntent.value = _intentForPayload(payload);
   }
 
-  NotificationRouteIntent _intentForPayload(NotificationPayload payload) {
+  NotificationRouteIntent _intentForPayload(
+    NotificationPayload payload,
+  ) {
     return switch (payload.type) {
       'pill' || 'pill_followup' || 'low_stock' => NotificationRouteIntent(
           tabIndex: 2,
@@ -208,6 +247,7 @@ class NotificationService with WidgetsBindingObserver {
       'water' => const NotificationRouteIntent(tabIndex: 1),
       'bmi_checkin' => const NotificationRouteIntent(tabIndex: 4),
       'missed_summary' => const NotificationRouteIntent(tabIndex: 3),
+      'daily_overview' => const NotificationRouteIntent(tabIndex: 0),
       _ => const NotificationRouteIntent(tabIndex: 0),
     };
   }
@@ -219,6 +259,7 @@ class NotificationService with WidgetsBindingObserver {
     final payload = NotificationPayload.decode(response.payload);
     final actionId = response.actionId ?? '';
     final store = AppStore.instance;
+
     if (payload == null) return;
 
     switch (actionId) {
@@ -229,6 +270,7 @@ class NotificationService with WidgetsBindingObserver {
             slotIndex: payload.slotIndex!,
             triggerReconcile: false,
           );
+
           if (payload.blockId != null) {
             await cancelDoseFollowupsAndSnoozes(
               blockId: payload.blockId!,
@@ -237,6 +279,7 @@ class NotificationService with WidgetsBindingObserver {
             );
           }
         }
+
       case 'pill_skip':
         if (payload.medicineId != null && payload.slotIndex != null) {
           await store.markMedicineDoseSkipped(
@@ -244,6 +287,7 @@ class NotificationService with WidgetsBindingObserver {
             slotIndex: payload.slotIndex!,
             triggerReconcile: false,
           );
+
           if (payload.blockId != null) {
             await cancelDoseFollowupsAndSnoozes(
               blockId: payload.blockId!,
@@ -252,6 +296,7 @@ class NotificationService with WidgetsBindingObserver {
             );
           }
         }
+
       case 'pill_snooze':
         if (payload.medicineId != null &&
             payload.blockId != null &&
@@ -261,32 +306,46 @@ class NotificationService with WidgetsBindingObserver {
             minutes: store.medicineSnoozeMinutes,
           );
         }
+
       case 'water_add_250':
         final amount = payload.amountMl ?? store.glassMl;
+
         if (store.waterUnit == 'glasses') {
           final glasses = store.glassMl > 0 ? amount / store.glassMl : 1.0;
-          await store.addGlasses(glasses, triggerReconcile: false);
+
+          await store.addGlasses(
+            glasses,
+            triggerReconcile: false,
+          );
+
           if (store.waterProgress >= 1.0) {
             await cancelTodayWaterSlots();
           }
         } else {
           await store.addWater(amount, false);
+
           if (store.waterMl >= store.targetMl) {
             await cancelTodayWaterSlots();
           }
         }
+
       case 'water_snooze':
         await _scheduleWaterSnooze(
           amountMl: payload.amountMl ?? store.glassMl,
           minutes: 20,
         );
+
+      case 'open_low_stock':
+      case 'open_bmi':
+      case 'open_missed_summary':
+      case 'open_today':
+      case 'open_engagement':
+        if (!isBackgroundIsolate) {
+          routeIntent.value = _intentForPayload(payload);
+        }
     }
 
-    if (!isBackgroundIsolate) {
-      await reconcile(force: true);
-    } else {
-      await reconcile(force: true);
-    }
+    await reconcile(force: true);
   }
 
   Future<void> cancelDoseFollowupsAndSnoozes({
@@ -299,25 +358,29 @@ class NotificationService with WidgetsBindingObserver {
       dayOffset: dayOffset,
       slotIndex: slotIndex,
     );
+
     await _plugin.cancel(primaryId);
+
     for (var kind = 0; kind <= 2; kind++) {
-      final fId = NotificationIds.pillFollowupId(
+      final followupId = NotificationIds.pillFollowupId(
         blockId: blockId,
         dayOffset: dayOffset,
         slotIndex: slotIndex,
         kind: kind,
       );
-      await _plugin.cancel(fId);
+
+      await _plugin.cancel(followupId);
     }
   }
 
   Future<void> cancelTodayWaterSlots() async {
     final pending = await _plugin.pendingNotificationRequests();
-    for (final req in pending) {
-      if (NotificationIds.isTodayWaterId(req.id) ||
-          (req.id >= NotificationIds.waterSnoozeMin &&
-              req.id <= NotificationIds.waterSnoozeMax)) {
-        await _plugin.cancel(req.id);
+
+    for (final request in pending) {
+      if (NotificationIds.isTodayWaterId(request.id) ||
+          (request.id >= NotificationIds.waterSnoozeMin &&
+              request.id <= NotificationIds.waterSnoozeMax)) {
+        await _plugin.cancel(request.id);
       }
     }
   }
@@ -332,8 +395,12 @@ class NotificationService with WidgetsBindingObserver {
       slotIndex: payload.slotIndex!,
       kind: 2,
     );
+
     final medName = payload.title ?? 'your medicine';
-    final scheduledAt = DateTime.now().add(Duration(minutes: minutes));
+    final scheduledAt = DateTime.now().add(
+      Duration(minutes: minutes),
+    );
+
     final spec = ScheduledNotificationSpec(
       id: snoozeId,
       channelId: NotificationIds.channelPillFollowup,
@@ -344,7 +411,11 @@ class NotificationService with WidgetsBindingObserver {
       deliveryMode: ScheduleDeliveryMode.exactAllowWhileIdle,
       actions: ScheduleEngine.pillActions,
     );
-    await _scheduleSpec(spec, canScheduleExact: true);
+
+    await _scheduleSpec(
+      spec,
+      canScheduleExact: true,
+    );
   }
 
   Future<void> _scheduleWaterSnooze({
@@ -352,37 +423,73 @@ class NotificationService with WidgetsBindingObserver {
     required int minutes,
   }) async {
     final pending = await _plugin.pendingNotificationRequests();
+
     final occupied = pending
-        .where((request) =>
-            request.id >= NotificationIds.waterSnoozeMin &&
-            request.id <= NotificationIds.waterSnoozeMax)
+        .where(
+          (request) =>
+              request.id >= NotificationIds.waterSnoozeMin &&
+              request.id <= NotificationIds.waterSnoozeMax,
+        )
         .map((request) => request.id)
         .toSet();
+
     int? availableSlot;
+
     for (var slot = 0; slot < 100; slot++) {
-      if (!occupied.contains(NotificationIds.waterSnoozeMin + slot)) {
+      if (!occupied.contains(
+        NotificationIds.waterSnoozeMin + slot,
+      )) {
         availableSlot = slot;
         break;
       }
     }
+
     if (availableSlot == null) return;
-    final snoozeId = NotificationIds.waterSnoozeId(availableSlot);
-    final scheduledAt = DateTime.now().add(Duration(minutes: minutes));
+
+    final store = AppStore.instance;
+    final snoozeId = NotificationIds.waterSnoozeId(
+      availableSlot,
+    );
+
+    final scheduledAt = DateTime.now().add(
+      Duration(minutes: minutes),
+    );
+
+    final amountLabel =
+        store.waterUnit == 'glasses' ? '1 glass' : '$amountMl ml';
+
     final spec = ScheduledNotificationSpec(
       id: snoozeId,
       channelId: NotificationIds.channelWaterReminders,
       scheduledAt: scheduledAt,
-      title: 'Hydration reminder',
-      body: 'Snoozed water check-in (+$amountMl ml).',
-      payload: NotificationPayload(type: 'water', amountMl: amountMl),
+      title: 'Your hydration reminder',
+      body: 'Your $amountLabel water check-in is ready.',
+      payload: NotificationPayload(
+        type: 'water',
+        amountMl: amountMl,
+      ),
       deliveryMode: ScheduleDeliveryMode.inexactAllowWhileIdle,
-      actions: ScheduleEngine.waterActions,
+      actions: [
+        NotificationActionSpec(
+          id: 'water_add_250',
+          label: store.waterUnit == 'glasses' ? '+1 Glass' : '+$amountMl ml',
+        ),
+        const NotificationActionSpec(
+          id: 'water_snooze',
+          label: 'Snooze 20m',
+        ),
+      ],
     );
-    await _scheduleSpec(spec, canScheduleExact: false);
+
+    await _scheduleSpec(
+      spec,
+      canScheduleExact: false,
+    );
   }
 
-  /// Reconciles the 7-day water & 14-day pill rolling windows plus engagement
-  /// caps. Safe to call on startup, resume, DB edits, and background actions.
+  /// Reconciles the 7-day water and 14-day pill rolling windows plus
+  /// engagement caps. Safe to call on startup, resume, DB edits,
+  /// and background actions.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _initialized) {
@@ -393,48 +500,67 @@ class NotificationService with WidgetsBindingObserver {
   Future<void> _reconcileAfterResume() async {
     try {
       final previouslyScheduledDate = AppStore.instance.lastScheduledDate;
+
       await AppStore.instance.reloadFromStorage();
+
       _tzInitialized = false;
       await ensureTimeZoneInitialized();
+
       if (previouslyScheduledDate != dateKey(DateTime.now())) {
         _lastReconcileHash = null;
       }
+
       await reconcile(force: true);
     } catch (error) {
-      debugPrint('Hydration lifecycle reconciliation failed: $error');
+      debugPrint(
+        'Hydration lifecycle reconciliation failed: $error',
+      );
     }
   }
 
   Future<void> reconcile({bool force = false}) async {
     if (!_initialized) return;
+
     if (_reconciling) {
       _reconcileAgain = true;
       _reconcileAgainForce = _reconcileAgainForce || force;
       return;
     }
+
     _reconciling = true;
+
     try {
       await ensureTimeZoneInitialized();
+
       final nativeDirty =
           await AndroidReliabilityService.instance.consumePendingReconcile();
+
       final status = await AndroidReliabilityService.instance.getStatus();
+
       if (!status.notificationsEnabled) {
         return;
       }
 
       final store = AppStore.instance;
       final now = DateTime.now();
+
       await store.reconcileMissedDoses(now);
 
       final todayKey = dateKey(now);
-      final yesterdayKey = dateKey(now.subtract(const Duration(days: 1)));
+      final yesterdayKey = dateKey(
+        now.subtract(const Duration(days: 1)),
+      );
 
       final medInputs = <MedicineScheduleInput>[];
+
       for (final raw in store.medicines) {
         final blockId = (raw['blockId'] as num?)?.toInt();
+
         if (blockId == null || blockId <= 0) continue;
-        final times = (raw['times'] as List? ?? const []).map((v) {
-          final parts = v.toString().split(':');
+
+        final times = (raw['times'] as List? ?? const []).map((value) {
+          final parts = value.toString().split(':');
+
           return (
             hour: (int.tryParse(parts.first) ?? 8).clamp(0, 23),
             minute: (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0)
@@ -451,11 +577,11 @@ class NotificationService with WidgetsBindingObserver {
             times: times,
             takenSlotsToday: (raw['takenSlots'] as List? ?? const [])
                 .whereType<num>()
-                .map((e) => e.toInt())
+                .map((value) => value.toInt())
                 .toSet(),
             skippedSlotsToday: (raw['skippedSlots'] as List? ?? const [])
                 .whereType<num>()
-                .map((e) => e.toInt())
+                .map((value) => value.toInt())
                 .toSet(),
             stock: (raw['stock'] as num?)?.toInt(),
             isCritical: raw['isCritical'] == true,
@@ -488,31 +614,41 @@ class NotificationService with WidgetsBindingObserver {
         canScheduleExactAlarms: status.canScheduleExactAlarms,
         mutedWaterSlots: store.mutedWaterSlots,
         waterMutedToday: store.muteWaterTodayDate == todayKey,
+        waterUnit: store.waterUnit,
       );
 
       final plan = _engine.buildPlan(input);
+
       if (!force && !nativeDirty && _lastReconcileHash == plan.reconcileHash) {
         return;
       }
 
-      final desiredIds = <int>{for (final s in plan.specs) s.id};
+      final desiredIds = <int>{
+        for (final spec in plan.specs) spec.id,
+      };
+
       final pending = await _plugin.pendingNotificationRequests();
-      for (final req in pending) {
-        // Never cancel active snoozes unless explicitly replaced; cancel all
-        // stale managed water/pill/engagement IDs not in the new plan.
-        final isWaterSnooze = req.id >= NotificationIds.waterSnoozeMin &&
-            req.id <= NotificationIds.waterSnoozeMax;
-        final isPillSnooze =
-            req.id >= NotificationIds.pillFollowupMin && req.id % 3 == 2;
+
+      for (final request in pending) {
+        // Never cancel active snoozes unless explicitly replaced.
+        // Cancel stale managed water/pill/engagement IDs.
+        final isWaterSnooze = request.id >= NotificationIds.waterSnoozeMin &&
+            request.id <= NotificationIds.waterSnoozeMax;
+
+        final isPillSnooze = request.id >= NotificationIds.pillFollowupMin &&
+            request.id % 3 == 2;
+
         final cancelWaterSnooze = isWaterSnooze &&
-            (store.targetMl > 0 && store.waterMl >= store.targetMl ||
+            ((store.targetMl > 0 && store.waterMl >= store.targetMl) ||
                 store.muteWaterTodayDate == todayKey);
-        final preserveSnooze = (isWaterSnooze && !cancelWaterSnooze) ||
-            isPillSnooze;
-        if (NotificationIds.isManagedId(req.id) &&
+
+        final preserveSnooze =
+            (isWaterSnooze && !cancelWaterSnooze) || isPillSnooze;
+
+        if (NotificationIds.isManagedId(request.id) &&
             !preserveSnooze &&
-            !desiredIds.contains(req.id)) {
-          await _plugin.cancel(req.id);
+            !desiredIds.contains(request.id)) {
+          await _plugin.cancel(request.id);
         }
       }
 
@@ -524,15 +660,21 @@ class NotificationService with WidgetsBindingObserver {
       }
 
       _lastReconcileHash = plan.reconcileHash;
+
       await store.markWaterScheduleReconciled();
-    } catch (e) {
-      debugPrint('NotificationService.reconcile error: $e');
+    } catch (error) {
+      debugPrint(
+        'NotificationService.reconcile error: $error',
+      );
     } finally {
       _reconciling = false;
+
       if (_reconcileAgain) {
         final rerunForce = _reconcileAgainForce;
+
         _reconcileAgain = false;
         _reconcileAgainForce = false;
+
         unawaited(reconcile(force: rerunForce));
       }
     }
@@ -542,8 +684,14 @@ class NotificationService with WidgetsBindingObserver {
     ScheduledNotificationSpec spec, {
     required bool canScheduleExact,
   }) async {
-    final tzTime = tz.TZDateTime.from(spec.scheduledAt, tz.local);
-    if (!tzTime.isAfter(tz.TZDateTime.now(tz.local))) return;
+    final tzTime = tz.TZDateTime.from(
+      spec.scheduledAt,
+      tz.local,
+    );
+
+    if (!tzTime.isAfter(tz.TZDateTime.now(tz.local))) {
+      return;
+    }
 
     final store = AppStore.instance;
     final soundEnabled = store.preferences['sound'] ?? true;
@@ -551,6 +699,7 @@ class NotificationService with WidgetsBindingObserver {
 
     final isPillCritical =
         spec.channelId == NotificationIds.channelPillCritical;
+
     final isPillFollowup =
         spec.channelId == NotificationIds.channelPillFollowup;
 
@@ -575,16 +724,15 @@ class NotificationService with WidgetsBindingObserver {
       audioAttributesUsage: isPillCritical
           ? AudioAttributesUsage.alarm
           : AudioAttributesUsage.notification,
-      fullScreenIntent: isPillCritical && spec.payload.isCritical, // <-- Wakes lock screen for critical pills
-
+      fullScreenIntent: isPillCritical && spec.payload.isCritical,
       playSound: isPillCritical ? true : soundEnabled,
       enableVibration: isPillCritical ? true : vibrationEnabled,
       actions: spec.actions
           .map(
-            (a) => AndroidNotificationAction(
-              a.id,
-              a.label,
-              showsUserInterface: false,
+            (action) => AndroidNotificationAction(
+              action.id,
+              action.label,
+              showsUserInterface: action.showsUserInterface,
               cancelNotification: true,
             ),
           )
@@ -610,7 +758,7 @@ class NotificationService with WidgetsBindingObserver {
         androidScheduleMode: mode,
       );
     } catch (_) {
-      // Safe fallback to inexactAllowWhileIdle if exact alarm permission was revoked mid-flight.
+      // Safe fallback if exact alarm permission was revoked.
       if (mode != AndroidScheduleMode.inexactAllowWhileIdle) {
         await _plugin.zonedSchedule(
           spec.id,
@@ -625,8 +773,7 @@ class NotificationService with WidgetsBindingObserver {
     }
   }
 
-  /// Sends an immediate test alarm on the `pill_critical` channel so the user
-  /// can verify heads-up display, sound, and action buttons.
+  /// Sends an immediate test alarm on the pill_critical channel.
   Future<void> sendTestPillAlert() async {
     const androidDetails = AndroidNotificationDetails(
       NotificationIds.channelPillCritical,
@@ -638,10 +785,17 @@ class NotificationService with WidgetsBindingObserver {
       playSound: true,
       enableVibration: true,
       actions: [
-        AndroidNotificationAction('pill_taken', 'Mark Taken'),
-        AndroidNotificationAction('pill_snooze', 'Snooze 10m'),
+        AndroidNotificationAction(
+          'pill_taken',
+          'Mark Taken',
+        ),
+        AndroidNotificationAction(
+          'pill_snooze',
+          'Snooze 10m',
+        ),
       ],
     );
+
     await _plugin.show(
       NotificationIds.testPillAlert,
       'Test Pill Alarm',

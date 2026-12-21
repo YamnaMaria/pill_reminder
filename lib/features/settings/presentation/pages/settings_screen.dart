@@ -55,13 +55,6 @@ class SettingsScreen extends StatelessWidget {
                     subtitle: 'Manage medication reminders and alerts',
                     onTap: () => context.push(AppRoutes.medicationSettings)),
                 _SettingsRow(
-                    icon: Icons.favorite_border_rounded,
-                    tint: AppColors.warmTint,
-                    color: AppColors.warm,
-                    title: 'Health',
-                    subtitle: 'Manage your basic health information',
-                    onTap: () => context.push(AppRoutes.healthSettings)),
-                _SettingsRow(
                     icon: Icons.tune_rounded,
                     tint: AppColors.surface,
                     color: AppColors.muted,

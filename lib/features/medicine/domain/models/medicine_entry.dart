@@ -114,5 +114,4 @@ class MedicineEntry {
           .toSet(),
     );
   }
-
 }

@@ -5,3 +5,5 @@ export 'state/app_store.dart';
 export 'theme/index.dart';
 export 'utils/date_keys.dart';
 export 'widgets/index.dart';
+export 'notifications/index.dart';
+
