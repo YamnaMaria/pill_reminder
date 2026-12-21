@@ -47,7 +47,7 @@ class MedicineEntry {
     required this.frequency,
     required List<TimeOfDay> times,
     this.stock,
-    this.isCritical = false,
+    this.isCritical = true,
     Set<int>? takenSlots,
     Set<int>? skippedSlots,
   })  : id = id ?? DateTime.now().microsecondsSinceEpoch.toString(),
@@ -103,7 +103,7 @@ class MedicineEntry {
       frequency: map['frequency']?.toString() ?? 'Once daily',
       times: parsedTimes,
       stock: (map['stock'] as num?)?.toInt(),
-      isCritical: map['isCritical'] == true,
+      isCritical: map['isCritical'] is bool ? map['isCritical'] as bool : true,
       takenSlots: (map['takenSlots'] as List? ?? const [])
           .whereType<num>()
           .map((value) => value.toInt())
@@ -114,4 +114,5 @@ class MedicineEntry {
           .toSet(),
     );
   }
+
 }

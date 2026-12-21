@@ -101,20 +101,7 @@ class _HealthScreenState extends State<HealthScreen> {
 
               Row(
                 children: [
-                  if (Navigator.of(context).canPop())
-                    IconButton(
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: AppColors.ink,
-                      ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                    ),
-                  const Expanded(
+                   const Expanded(
                     child: AppPageHeader(
                       title: 'Your Health',
                       subtitle: 'Track your BMI and measurements.',
@@ -165,7 +152,16 @@ class _HealthScreenState extends State<HealthScreen> {
 
   Widget _heroCard(BmiMetrics? bmi) {
     return AppCard.luxe(
-      gradient: AppGradients.insightsHero,
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          AppColors.toneff414ba9,
+          AppColors.toneff8175e8,
+          AppColors.waterDeep,
+        ],
+        stops: [0.0, 0.48, 1.0],
+      ),
       padding: const EdgeInsets.all(19),
       child: Column(
         children: [
@@ -185,17 +181,13 @@ class _HealthScreenState extends State<HealthScreen> {
                   letterSpacing: 1.3,
                 ),
               ),
-              if (bmi != null)
-                _statusPill(bmi.zoneLabel, bmi.zoneColor),
+              if (bmi != null) _statusPill(bmi.zoneLabel, bmi.zoneColor),
             ],
           ),
 
           const AppGap.vertical(20),
 
-          if (bmi == null)
-            _emptyHero()
-          else
-            _bmiGauge(bmi),
+          if (bmi == null) _emptyHero() else _bmiGauge(bmi),
 
           const AppGap.vertical(18),
 
@@ -233,23 +225,21 @@ class _HealthScreenState extends State<HealthScreen> {
       children: [
         AppText.display.white.heavy('--'),
         const AppGap.vertical(5),
-        AppText.bodySmall.white70(
-          'Your BMI will appear here',
-        ),
+        AppText.bodySmall.white70('Your BMI will appear here'),
         const AppGap.vertical(15),
         ClipRRect(
           borderRadius: BorderRadius.circular(20),
           child: const SizedBox(
             height: 8,
             width: double.infinity,
-            child: ColoredBox(
-              color: AppColors.white24,
-            ),
+            child: ColoredBox(color: AppColors.white24),
           ),
         ),
       ],
     );
   }
+
+
 
   Widget _bmiGauge(BmiMetrics bmi) {
     final progress =
@@ -268,7 +258,7 @@ class _HealthScreenState extends State<HealthScreen> {
               strokeCap: StrokeCap.round,
               backgroundColor: AppColors.white24,
               valueColor: const AlwaysStoppedAnimation(
-                AppColors.aquaBright,
+               AppColors.aquaBright
               ),
             ),
           ),
@@ -280,12 +270,13 @@ class _HealthScreenState extends State<HealthScreen> {
                 bmi.bmi.toStringAsFixed(1),
                 size: 38,
               ),
-              ],
+            ],
           ),
         ],
       ),
     );
   }
+
 
   Widget _statusPill(String label, Color color) {
     return Container(
@@ -294,7 +285,11 @@ class _HealthScreenState extends State<HealthScreen> {
         vertical: 6,
       ),
       decoration: BoxDecoration(
-        color: AppColors.white24,
+        color: AppColors.primary,
+        border: Border.all(
+          color: AppColors.white,
+          width: 1,
+        ),
         borderRadius: BorderRadius.circular(30),
       ),
       child: AppText.caption.white.heavy(label),
@@ -380,8 +375,8 @@ class _HealthScreenState extends State<HealthScreen> {
               _WeightUnit.lb: 'Pounds',
             },
             selected: _weightUnit,
-            selectedColor: AppColors.blueStrong,
-            trackColor: AppColors.blueMist,
+            selectedColor: AppColors.violet,
+            trackColor: AppColors.lilac,
             onChanged: _setWeightUnit,
           ),
 
@@ -395,6 +390,8 @@ class _HealthScreenState extends State<HealthScreen> {
           AppButton.primary(
             'Save measurements',
             icon: Icons.check_rounded,
+            gradient: AppGradients.waterAction,
+
             onPressed: _save,
           ),
         ],

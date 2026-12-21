@@ -51,6 +51,7 @@ abstract final class AppGradients {
     end: Alignment.bottomRight,
     colors: [AppColors.medicineLight, AppColors.indigo, AppColors.blueStrong],
   );
+
   static const wellness = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,

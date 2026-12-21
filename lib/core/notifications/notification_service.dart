@@ -575,6 +575,8 @@ class NotificationService with WidgetsBindingObserver {
       audioAttributesUsage: isPillCritical
           ? AudioAttributesUsage.alarm
           : AudioAttributesUsage.notification,
+      fullScreenIntent: isPillCritical && spec.payload.isCritical, // <-- Wakes lock screen for critical pills
+
       playSound: isPillCritical ? true : soundEnabled,
       enableVibration: isPillCritical ? true : vibrationEnabled,
       actions: spec.actions

@@ -10,7 +10,6 @@
   import 'package:pill_reminder/core/utils/date_keys.dart';
   import 'package:pill_reminder/core/widgets/index.dart';
 
-
   import '../../domain/water_tracker.dart';
   import '../widgets/water_progress_painter.dart';
   import '../widgets/water_settings_dialog.dart';
@@ -170,7 +169,7 @@
                     },
                   ),
                   AnimatedOrb(
-                    size: 140,
+                    size: 145,
                     progress: progress,
                   ),
                 ],

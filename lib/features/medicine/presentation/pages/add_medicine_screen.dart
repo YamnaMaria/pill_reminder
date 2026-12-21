@@ -69,7 +69,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen>
     _selectedType = medicine?.type ?? '';
     _selectedFrequency = medicine?.frequency ?? '';
     _times = medicine != null ? List<TimeOfDay>.from(medicine.times) : [];
-    _isCritical = medicine?.isCritical ?? false;
+    _isCritical = medicine?.isCritical ?? true;
   }
 
   @override
@@ -379,9 +379,11 @@ class _AddMedicineScreenState extends State<AddMedicineScreen>
                     value: _isCritical,
                     activeColor: AppColors.primary,
                     onChanged: (v) => setState(() => _isCritical = v),
-                    title: AppText.cardTitle('Critical / Alarm Priority'),
+                    title: AppText.cardTitle('Important alarm'),
                     subtitle: AppText.caption(
-                      'Uses Android alarm-clock mode for maximum Doze bypass (shows a clock icon in status bar).',
+                      _isCritical
+                          ? 'On — rings like an alarm.'
+                          : 'Off — pop-up notification only.',
                     ),
                   ),
                 ),
