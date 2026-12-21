@@ -26,6 +26,8 @@ class AppStore extends ChangeNotifier {
   static const _medicineService = MedicineService();
   static const _waterService = WaterService();
   bool ready = false;
+  Future<void>? _initializationFuture;
+  Future<void> _storageReloadQueue = Future<void>.value();
   String? _activeWaterDay;
   int waterMl = 0; // Sum of immutable millilitre snapshots for today.
   double waterGlasses = 0; // Exact glass count for today in glass mode.
@@ -136,18 +138,35 @@ class AppStore extends ChangeNotifier {
           : (waterGlasses / goalGlasses).clamp(0.0, 1.0).toDouble())
       : (targetMl <= 0 ? 0.0 : (waterMl / targetMl).clamp(0.0, 1.0).toDouble());
 
-  Future<void> initialize() async {
-    if (ready) return;
-    await _loadFromDisk(isInitial: true);
-    ready = true;
-    notifyListeners();
+  Future<void> initialize() {
+    if (ready) return Future<void>.value();
+    return _initializationFuture ??= _initializeOnce();
   }
 
-  /// Reloads state from SQLite (used on AppLifecycleState.resumed to reflect
-  /// changes written by the headless background notification isolate).
-  Future<void> reloadFromStorage() async {
-    await _loadFromDisk(isInitial: false);
-    notifyListeners();
+  Future<void> _initializeOnce() async {
+    try {
+      await _loadFromDisk(isInitial: true);
+      ready = true;
+      notifyListeners();
+    } catch (_) {
+      _initializationFuture = null;
+      rethrow;
+    }
+  }
+
+  /// Serializes lifecycle reloads so overlapping resume events cannot race
+  /// SQLite reads and overwrite newer in-memory state.
+  Future<void> reloadFromStorage() {
+    final next = _storageReloadQueue.then((_) async {
+      if (!ready) {
+        await initialize();
+        return;
+      }
+      await _loadFromDisk(isInitial: false);
+      notifyListeners();
+    });
+    _storageReloadQueue = next.catchError((Object _) {});
+    return next;
   }
 
   Future<void> _loadFromDisk({required bool isInitial}) async {

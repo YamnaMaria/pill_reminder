@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +24,7 @@ class _MainShellState extends State<MainShell>
   final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   int _index = 0;
+  final Set<int> _visitedTabs = <int>{0};
   bool _exitDialogOpen = false;
 
   AndroidReliabilityStatus _reliabilityStatus =
@@ -52,11 +55,10 @@ class _MainShellState extends State<MainShell>
       _handleRouteIntent,
     );
 
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await NotificationService.instance.initialize();
-      await _refreshReliability();
-      await NotificationService.instance.checkLaunchDetailsAfterFirstFrame();
-      await NotificationService.instance.reconcile();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Keep non-visual startup work off the first interactive frame.
+      unawaited(_initializeNotifications());
+      unawaited(_refreshReliability());
     });
   }
 
@@ -67,10 +69,18 @@ class _MainShellState extends State<MainShell>
     }
   }
 
+  Future<void> _initializeNotifications() async {
+    await NotificationService.instance.initialize();
+    await NotificationService.instance.checkLaunchDetailsAfterFirstFrame();
+    await NotificationService.instance.reconcile();
+  }
+
   Future<void> _onResumed() async {
-    await AppStore.instance.reloadFromStorage();
+    await Future.wait<void>([
+      AppStore.instance.reloadFromStorage(),
+      _refreshReliability(),
+    ]);
     await AppStore.instance.touchLastActive();
-    await _refreshReliability();
     await NotificationService.instance.reconcile();
   }
 
@@ -91,8 +101,9 @@ class _MainShellState extends State<MainShell>
   }
 
   void _changeTab(int value) {
-    if (value == _index) return;
+    if (value < 0 || value >= _pages.length || value == _index) return;
 
+    _visitedTabs.add(value);
     HapticFeedback.selectionClick();
     NotificationService.instance.currentTabIndex = value;
     setState(() => _index = value);
@@ -220,13 +231,15 @@ class _MainShellState extends State<MainShell>
                 index: _index,
                 children: List.generate(
                   _pages.length,
-                  (i) => TickerMode(
-                    enabled: _index == i,
-                    child: IgnorePointer(
-                      ignoring: _index != i,
-                      child: _pages[i],
-                    ),
-                  ),
+                  (i) => _visitedTabs.contains(i)
+                      ? TickerMode(
+                          enabled: _index == i,
+                          child: IgnorePointer(
+                            ignoring: _index != i,
+                            child: _pages[i],
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
               ),
             ),

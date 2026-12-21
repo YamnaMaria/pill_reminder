@@ -10,23 +10,31 @@ class SqliteAppDataRepository implements AppDataRepository {
   static const _tableName = 'app_data';
 
   Database? _database;
+  Future<Database>? _openingDatabase;
 
-  Future<Database> _open() async {
+  Future<Database> _open() {
     final current = _database;
-    if (current != null && current.isOpen) return current;
+    if (current != null && current.isOpen) return Future.value(current);
+    return _openingDatabase ??= _openOnce();
+  }
 
-    final databasePath = await getDatabasesPath();
-    final database = await openDatabase(
-      path.join(databasePath, _databaseName),
-      version: 1,
-      onCreate: (db, version) async {
-        await db.execute(
-          'CREATE TABLE $_tableName (data_key TEXT PRIMARY KEY, data_value TEXT NOT NULL)',
-        );
-      },
-    );
-    _database = database;
-    return database;
+  Future<Database> _openOnce() async {
+    try {
+      final databasePath = await getDatabasesPath();
+      final database = await openDatabase(
+        path.join(databasePath, _databaseName),
+        version: 1,
+        onCreate: (db, version) async {
+          await db.execute(
+            'CREATE TABLE $_tableName (data_key TEXT PRIMARY KEY, data_value TEXT NOT NULL)',
+          );
+        },
+      );
+      _database = database;
+      return database;
+    } finally {
+      _openingDatabase = null;
+    }
   }
 
   @override
