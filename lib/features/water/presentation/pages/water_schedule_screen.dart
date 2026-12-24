@@ -32,7 +32,7 @@ class WaterScheduleScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       body: ListenableBuilder(
-        listenable: store,
+        listenable: store.waterScreenChanges,
         builder: (context, _) {
           final now = DateTime.now();
 
@@ -255,47 +255,37 @@ class WaterScheduleScreen extends StatelessWidget {
                   )
                 else
                   AppCard.luxe(
-                    child: Column(
-                      children: allSlots.asMap().entries.map((entry) {
-                        final slot = entry.value;
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: allSlots.length,
+                      separatorBuilder: (_, __) => const AppDivider(),
+                      itemBuilder: (context, index) {
+                        final slot = allSlots[index];
                         final slotKey = HydrationSchedule.keyFor(slot);
-
                         final isMuted = store.mutedWaterSlots.contains(slotKey);
-
                         final isPast = !slot.isAfter(now);
-
                         final isNext = upcoming != null && slot == upcoming;
-
-                        return Column(
-                          children: [
-                            _TimelineReminderRow(
-                              time: slot,
-                              isPast: isPast,
-                              isMuted: isMuted,
-                              isNext: isNext,
-                              goalMet: goalMet,
-                              temporarilyMuted: todayMuted,
-                              onChanged: (value) async {
-                                await store.setMutedWaterSlot(
-                                  slotKey,
-                                  value,
-                                );
-
-                                if (context.mounted) {
-                                  AppToast.success(
-                                    context,
-                                    value
-                                        ? 'Reminder muted across your schedule.'
-                                        : 'Reminder unmuted across your schedule.',
-                                  );
-                                }
-                              },
-                            ),
-                            if (entry.key != allSlots.length - 1)
-                              const AppDivider(),
-                          ],
+                        return _TimelineReminderRow(
+                          time: slot,
+                          isPast: isPast,
+                          isMuted: isMuted,
+                          isNext: isNext,
+                          goalMet: goalMet,
+                          temporarilyMuted: todayMuted,
+                          onChanged: (value) async {
+                            await store.setMutedWaterSlot(slotKey, value);
+                            if (context.mounted) {
+                              AppToast.success(
+                                context,
+                                value
+                                    ? 'Reminder muted across your schedule.'
+                                    : 'Reminder unmuted across your schedule.',
+                              );
+                            }
+                          },
                         );
-                      }).toList(),
+                      },
                     ),
                   ),
 

@@ -178,9 +178,22 @@ class AndroidReliabilityService {
     AndroidReliabilityStatus.fallback,
   );
 
-  Future<AndroidReliabilityStatus> getStatus() async {
+  AndroidReliabilityStatus? _cachedStatus;
+  DateTime? _statusFetchedAt;
+  static const _statusCacheDuration = Duration(seconds: 7);
+
+  Future<AndroidReliabilityStatus> getStatus({bool forceRefresh = false}) async {
+    final cached = _cachedStatus;
+    final fetchedAt = _statusFetchedAt;
+    if (!forceRefresh && cached != null && fetchedAt != null &&
+        DateTime.now().difference(fetchedAt) < _statusCacheDuration) {
+      statusNotifier.value = cached;
+      return cached;
+    }
     if (!Platform.isAndroid) {
       statusNotifier.value = AndroidReliabilityStatus.fallback;
+      _cachedStatus = AndroidReliabilityStatus.fallback;
+      _statusFetchedAt = DateTime.now();
       return AndroidReliabilityStatus.fallback;
     }
     try {
@@ -189,6 +202,8 @@ class AndroidReliabilityService {
       );
       if (raw == null) {
         statusNotifier.value = AndroidReliabilityStatus.fallback;
+        _cachedStatus = AndroidReliabilityStatus.fallback;
+        _statusFetchedAt = DateTime.now();
         return AndroidReliabilityStatus.fallback;
       }
       final rawChannels = raw['channelImportances'] as Map? ?? const {};
@@ -207,9 +222,13 @@ class AndroidReliabilityService {
         channelImportances: channels,
       );
       statusNotifier.value = status;
+      _cachedStatus = status;
+      _statusFetchedAt = DateTime.now();
       return status;
     } catch (_) {
       statusNotifier.value = AndroidReliabilityStatus.fallback;
+      _cachedStatus = AndroidReliabilityStatus.fallback;
+      _statusFetchedAt = DateTime.now();
       return AndroidReliabilityStatus.fallback;
     }
   }
@@ -232,7 +251,7 @@ class AndroidReliabilityService {
       case PermissionIssueKind.batteryOptimizationActive:
         await requestIgnoreBatteryOptimizations();
     }
-    await getStatus();
+    await getStatus(forceRefresh: true);
   }
 
   Future<bool> requestPostNotifications() async {

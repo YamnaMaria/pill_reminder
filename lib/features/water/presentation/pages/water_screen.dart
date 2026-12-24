@@ -17,6 +17,19 @@ class _WaterScreenState extends State<WaterScreen> {
   final _store = AppStore.instance;
 
   double _serving = 1.0;
+  bool _isScrolling = false;
+  bool _orbVisible = true;
+  final GlobalKey _orbVisibilityKey = GlobalKey();
+
+  void _updateOrbVisibility() {
+    final renderObject = _orbVisibilityKey.currentContext?.findRenderObject();
+    if (!mounted || renderObject is! RenderBox || !renderObject.hasSize) return;
+    final top = renderObject.localToGlobal(Offset.zero).dy;
+    final bottom = top + renderObject.size.height;
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    final visible = bottom > 0 && top < viewportHeight;
+    if (visible != _orbVisible) setState(() => _orbVisible = visible);
+  }
 
   List<double> get _servingOptions {
     return _tracker.unit == WaterUnit.glasses
@@ -128,6 +141,7 @@ class _WaterScreenState extends State<WaterScreen> {
 
           // Smooth animated gradient progress ring.
           SizedBox(
+            key: _orbVisibilityKey,
             height: 155,
             width: 155,
             child: Stack(
@@ -160,6 +174,7 @@ class _WaterScreenState extends State<WaterScreen> {
                 AnimatedOrb(
                   size: 145,
                   progress: progress,
+                  motionEnabled: !_isScrolling && _orbVisible,
                 ),
               ],
             ),
@@ -420,35 +435,35 @@ class _WaterScreenState extends State<WaterScreen> {
                   title: 'Your journey starts with a sip',
                   message: 'Your water entries will appear here.',
                 )
-              : Column(
-                  children: [
-                    for (var i = 0; i < entries.length; i++) ...[
-                      if (i > 0) const AppDivider(height: 15),
-                      AppTile(
-                        padding: EdgeInsets.zero,
-                        title: 'Water intake',
-                        titleSize: 11,
-                        subtitle: formatEntryTime(
-                          context,
-                          entries[i]['time'],
-                        ),
-                        subtitleSize: 10,
-                        leading: AppIcon.box(
-                          Icons.water_drop_rounded,
-                          boxSize: 36,
-                          size: 17,
-                          color: AppColors.mauve,
-                          background: AppColors.lilac,
-                          radius: 12,
-                        ),
-                        trailing: AppText.label.primary.heavy(
-                          _tracker.entryGlasses(entries[i]) != null
-                              ? '${WaterFormat.glasses(_tracker.entryGlasses(entries[i])!)} · ${_tracker.entryMl(entries[i])} ml'
-                              : '${_tracker.entryMl(entries[i])} ml',
-                        ),
+              : ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: entries.length,
+                  separatorBuilder: (_, __) => const AppDivider(height: 15),
+                  itemBuilder: (context, index) {
+                    final entry = entries[index];
+                    final glasses = _tracker.entryGlasses(entry);
+                    return AppTile(
+                      padding: EdgeInsets.zero,
+                      title: 'Water intake',
+                      titleSize: 11,
+                      subtitle: formatEntryTime(context, entry['time']),
+                      subtitleSize: 10,
+                      leading: AppIcon.box(
+                        Icons.water_drop_rounded,
+                        boxSize: 36,
+                        size: 17,
+                        color: AppColors.mauve,
+                        background: AppColors.lilac,
+                        radius: 12,
                       ),
-                    ],
-                  ],
+                      trailing: AppText.label.primary.heavy(
+                        glasses != null
+                            ? '${WaterFormat.glasses(glasses)} · ${_tracker.entryMl(entry)} ml'
+                            : '${_tracker.entryMl(entry)} ml',
+                      ),
+                    );
+                  },
                 ),
         ),
       ],
@@ -458,7 +473,7 @@ class _WaterScreenState extends State<WaterScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _store,
+      listenable: _store.waterScreenChanges,
       builder: (context, _) {
         final isGlasses = _tracker.unit == WaterUnit.glasses;
         final serving = _normalizedServing;
@@ -466,17 +481,30 @@ class _WaterScreenState extends State<WaterScreen> {
         final progress = _tracker.progress.clamp(0.0, 1.0).toDouble();
 
         final entries = _tracker.entries;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _updateOrbVisibility());
 
-        return AppPadding.screen(
-          child: ListView(
+        return NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            final scrolling = notification is ScrollStartNotification ||
+                notification is ScrollUpdateNotification;
+            if (scrolling != _isScrolling) {
+              setState(() => _isScrolling = scrolling);
+            }
+            if (notification is ScrollEndNotification && _isScrolling) {
+              setState(() => _isScrolling = false);
+            }
+            _updateOrbVisibility();
+            return false;
+          },
+          child: AppPadding.screen(
+            child: ListView(
             children: [
               AppPageHeader(
                 title: 'Hydration',
                 subtitle: 'A little more water, a little more balance.',
-                actionIcon: Icons.schedule_rounded,
-                onAction: () {
-                  context.push(AppRoutes.waterSchedule);
-                },
+                actionIcon: Icons.tune_rounded,
+                onAction: _showWaterSettings,
+
               ),
 
               const AppGap.vertical(12),
@@ -525,6 +553,7 @@ class _WaterScreenState extends State<WaterScreen> {
 
               const AppGap.xxl(),
             ],
+          ),
           ),
         );
       },

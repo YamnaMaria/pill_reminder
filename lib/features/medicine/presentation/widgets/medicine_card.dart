@@ -23,6 +23,8 @@ class MedicineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final spec = medicine.typeSpec;
     final now = DateTime.now();
+    final takenSlots = medicine.takenSlots.toSet();
+    final skippedSlots = medicine.skippedSlots.toSet();
 
     return AppCard.soft(
       padding: const EdgeInsets.all(14),
@@ -103,8 +105,8 @@ class MedicineCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: List.generate(medicine.times.length, (index) {
-                final isTaken = medicine.takenSlots.contains(index);
-                final isSkipped = medicine.skippedSlots.contains(index);
+                final isTaken = takenSlots.contains(index);
+                final isSkipped = skippedSlots.contains(index);
                 final status = evaluateDoseStatus(
                   medicine.times[index],
                   isTaken: isTaken,

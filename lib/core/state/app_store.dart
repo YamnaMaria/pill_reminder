@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pill_reminder/core/utils/date_keys.dart';
 import 'package:pill_reminder/data/repositories/app_data_repository.dart';
 import 'package:pill_reminder/data/repositories/sqlite_app_data_repository.dart';
@@ -19,6 +19,39 @@ class AppStore extends ChangeNotifier {
     _waterRepository = WaterRepository(_repository);
   }
   static final AppStore instance = AppStore._();
+
+  // Feature-level listenables let retained IndexedStack tabs observe only the
+  // state domains they render. The legacy ChangeNotifier remains available.
+  final ChangeNotifier waterChanges = ChangeNotifier();
+  final ChangeNotifier medicineChanges = ChangeNotifier();
+  final ChangeNotifier doseChanges = ChangeNotifier();
+  final ChangeNotifier healthChanges = ChangeNotifier();
+  final ChangeNotifier preferenceChanges = ChangeNotifier();
+
+  Listenable get homeChanges => Listenable.merge([
+        waterChanges, medicineChanges, doseChanges, healthChanges,
+        preferenceChanges,
+      ]);
+  Listenable get medicineScreenChanges => Listenable.merge([
+        medicineChanges, doseChanges, preferenceChanges,
+      ]);
+  Listenable get insightsChanges => Listenable.merge([
+        waterChanges, medicineChanges, doseChanges,
+      ]);
+  Listenable get waterScreenChanges => Listenable.merge([
+        waterChanges, preferenceChanges,
+      ]);
+  Listenable get healthScreenChanges => Listenable.merge([
+        healthChanges, preferenceChanges,
+      ]);
+
+  void notifyAllDomains() {
+    waterChanges.notifyListeners();
+    medicineChanges.notifyListeners();
+    doseChanges.notifyListeners();
+    healthChanges.notifyListeners();
+    preferenceChanges.notifyListeners();
+  }
 
   final AppDataRepository _repository;
   late final MedicineRepository _medicineRepository;
@@ -147,6 +180,7 @@ class AppStore extends ChangeNotifier {
     try {
       await _loadFromDisk(isInitial: true);
       ready = true;
+      notifyAllDomains();
       notifyListeners();
     } catch (_) {
       _initializationFuture = null;
@@ -163,6 +197,7 @@ class AppStore extends ChangeNotifier {
         return;
       }
       await _loadFromDisk(isInitial: false);
+      notifyAllDomains();
       notifyListeners();
     });
     _storageReloadQueue = next.catchError((Object _) {});
@@ -258,16 +293,16 @@ class AppStore extends ChangeNotifier {
       ..addAll(_decodeList(values['waterHistory']));
     waterActivityLogs
       ..clear()
-      ..addAll(_decodeList(values['waterActivityLogs']));
+      ..addAll(await _waterRepository.loadActivityLogs());
     medicineDoseLogs
       ..clear()
-      ..addAll(_decodeList(values['medicineDoseLogs']));
+      ..addAll(await _decodeListAsync(values['medicineDoseLogs']));
     medicineScheduleHistory
       ..clear()
-      ..addAll(_decodeList(values['medicineScheduleHistory']));
+      ..addAll(await _decodeListAsync(values['medicineScheduleHistory']));
     weightHistory
       ..clear()
-      ..addAll(_decodeList(values['weightHistory']));
+      ..addAll(await _decodeListAsync(values['weightHistory']));
 
     final today = _today();
     _activeWaterDay = today;
@@ -286,9 +321,11 @@ class AppStore extends ChangeNotifier {
     }
 
     if (waterActivityLogs.isEmpty && waterEntries.isNotEmpty) {
-      waterActivityLogs.addAll(
-        waterEntries.map((entry) => {...entry, 'day': today}),
-      );
+      final migratedEntries = waterEntries.map((entry) => {...entry, 'day': today}).toList();
+      waterActivityLogs.addAll(migratedEntries);
+      for (final entry in migratedEntries) {
+        await _waterRepository.addActivityLog(entry);
+      }
     }
 
     medicines
@@ -303,6 +340,7 @@ class AppStore extends ChangeNotifier {
     }
 
     var medicinesChanged = false;
+    final usedBlockIds = <int>{};
     for (var index = 0; index < medicines.length; index++) {
       final medicine = medicines[index];
       final id = medicine['id']?.toString();
@@ -311,12 +349,16 @@ class AppStore extends ChangeNotifier {
             'medicine_${DateTime.now().microsecondsSinceEpoch}_$index';
         medicinesChanged = true;
       }
-      final blockId = (medicine['blockId'] as num?)?.toInt();
-      if (blockId == null || blockId <= 0) {
-        medicine['blockId'] = nextMedicineBlockId++;
+      var blockId = (medicine['blockId'] as num?)?.toInt();
+      if (blockId == null || blockId < 1 || blockId > 699 ||
+          usedBlockIds.contains(blockId)) {
+        blockId = _nextAvailableMedicineBlockId(usedBlockIds);
+        medicine['blockId'] = blockId;
         medicinesChanged = true;
-      } else if (blockId >= nextMedicineBlockId) {
-        nextMedicineBlockId = blockId + 1;
+      }
+      usedBlockIds.add(blockId);
+      if (blockId >= nextMedicineBlockId) {
+        nextMedicineBlockId = blockId == 699 ? 1 : blockId + 1;
       }
       final takenSlots = (medicine['takenSlots'] as List? ?? const [])
           .whereType<num>()
@@ -402,6 +444,18 @@ class AppStore extends ChangeNotifier {
     }
   }
 
+  Future<List<Map<String, dynamic>>> _decodeListAsync(String? raw) async {
+    if (raw == null || raw.isEmpty) return [];
+    // Small values are cheaper to decode inline. Larger persistent histories
+    // are parsed off the UI isolate to avoid a long resume/startup frame.
+    if (raw.length < 64 * 1024) return _decodeList(raw);
+    try {
+      return await Isolate.run(() => _decodeListOnWorker(raw));
+    } catch (_) {
+      return _decodeList(raw); // Preserve resilient legacy-load behavior.
+    }
+  }
+
   String _today() => dateKey(DateTime.now());
 
   int? _clockMinutes(String value) {
@@ -432,17 +486,33 @@ class AppStore extends ChangeNotifier {
     await _write('lastActiveAt', lastActiveAt.toIso8601String());
   }
 
+  int _nextAvailableMedicineBlockId(Set<int> used) {
+    for (var attempt = 0; attempt < 699; attempt++) {
+      final candidate = ((nextMedicineBlockId - 1 + attempt) % 699) + 1;
+      if (!used.contains(candidate)) {
+        nextMedicineBlockId = candidate == 699 ? 1 : candidate + 1;
+        return candidate;
+      }
+    }
+    throw StateError('Maximum supported medicine notification blocks reached.');
+  }
+
   /// Replaces the medicine collection as one application-level operation.
   Future<void> replaceMedicines(List<Map<String, dynamic>> updated) async {
     medicines
       ..clear()
       ..addAll(updated.map((medicine) => Map<String, dynamic>.from(medicine)));
+    final usedBlockIds = <int>{};
     for (final medicine in medicines) {
-      final blockId = (medicine['blockId'] as num?)?.toInt();
-      if (blockId == null || blockId <= 0) {
-        medicine['blockId'] = nextMedicineBlockId++;
-      } else if (blockId >= nextMedicineBlockId) {
-        nextMedicineBlockId = blockId + 1;
+      var blockId = (medicine['blockId'] as num?)?.toInt();
+      if (blockId == null || blockId < 1 || blockId > 699 ||
+          usedBlockIds.contains(blockId)) {
+        blockId = _nextAvailableMedicineBlockId(usedBlockIds);
+        medicine['blockId'] = blockId;
+      }
+      usedBlockIds.add(blockId);
+      if (blockId >= nextMedicineBlockId) {
+        nextMedicineBlockId = blockId == 699 ? 1 : blockId + 1;
       }
     }
     await saveMedicines();
@@ -450,6 +520,7 @@ class AppStore extends ChangeNotifier {
 
   Future<void> saveMedicines() async {
     await _medicineRepository.saveMedicines(medicines);
+    medicineChanges.notifyListeners();
     await _writeAll({
       'medicineTakenDay': _today(),
       'nextMedicineBlockId': '$nextMedicineBlockId',
@@ -516,6 +587,8 @@ class AppStore extends ChangeNotifier {
       doseLogs: medicineDoseLogs,
     );
     await touchLastActive();
+    medicineChanges.notifyListeners();
+    doseChanges.notifyListeners();
     notifyListeners();
     if (triggerReconcile) {
       await onScheduleDirty?.call();
@@ -553,6 +626,8 @@ class AppStore extends ChangeNotifier {
       doseLogs: medicineDoseLogs,
     );
     await touchLastActive();
+    medicineChanges.notifyListeners();
+    doseChanges.notifyListeners();
     notifyListeners();
     if (triggerReconcile) {
       await onScheduleDirty?.call();
@@ -591,6 +666,8 @@ class AppStore extends ChangeNotifier {
       medicines: medicines,
       doseLogs: medicineDoseLogs,
     );
+    doseChanges.notifyListeners();
+    medicineChanges.notifyListeners();
     notifyListeners();
     await onScheduleDirty?.call();
     return true;
@@ -684,6 +761,10 @@ class AppStore extends ChangeNotifier {
     };
     waterEntries.insert(0, entry);
     waterActivityLogs.insert(0, Map<String, dynamic>.from(entry));
+    if (waterActivityLogs.length > 5000) {
+      waterActivityLogs.removeRange(5000, waterActivityLogs.length);
+    }
+    await _waterRepository.addActivityLog(entry);
     _recalculateWaterMl();
     await _persistWater();
     await touchLastActive();
@@ -715,10 +796,11 @@ class AppStore extends ChangeNotifier {
     };
 
     waterEntries.insert(0, entry);
-    waterActivityLogs.insert(
-      0,
-      Map<String, dynamic>.from(entry),
-    );
+    waterActivityLogs.insert(0, Map<String, dynamic>.from(entry));
+    if (waterActivityLogs.length > 5000) {
+      waterActivityLogs.removeRange(5000, waterActivityLogs.length);
+    }
+    await _waterRepository.addActivityLog(entry);
 
     _recalculateWaterMl();
 
@@ -755,8 +837,11 @@ class AppStore extends ChangeNotifier {
     _rolloverWaterDay();
     if (waterEntries.isNotEmpty) {
       final removed = waterEntries.removeAt(0);
-      final timestamp = removed['time'];
-      waterActivityLogs.removeWhere((entry) => entry['time'] == timestamp);
+      final timestamp = removed['time']?.toString();
+      if (timestamp != null) {
+        waterActivityLogs.removeWhere((entry) => entry['time'] == timestamp);
+        await _waterRepository.removeActivityLog(timestamp);
+      }
     }
     _recalculateWaterMl();
     await _persistWater();
@@ -767,7 +852,9 @@ class AppStore extends ChangeNotifier {
     _rolloverWaterDay();
     waterMl = 0;
     waterEntries.clear();
-    waterActivityLogs.removeWhere((entry) => entry['day'] == _today());
+    final today = _today();
+    waterActivityLogs.removeWhere((entry) => entry['day'] == today);
+    await _waterRepository.clearActivityLogsForDay(today);
     _recalculateWaterMl();
     await _persistWater();
     await onScheduleDirty?.call();
@@ -854,6 +941,8 @@ class AppStore extends ChangeNotifier {
       'wakeTime': wakeTime,
       'sleepTime': sleepTime,
     });
+    waterChanges.notifyListeners();
+    preferenceChanges.notifyListeners();
     notifyListeners();
     if (triggerSchedule) await onScheduleDirty?.call();
   }
@@ -923,6 +1012,8 @@ class AppStore extends ChangeNotifier {
     }
     await _write(
         'mutedWaterSlots', jsonEncode(mutedWaterSlots.toList()..sort()));
+    waterChanges.notifyListeners();
+    preferenceChanges.notifyListeners();
     notifyListeners();
     await onScheduleDirty?.call();
   }
@@ -930,6 +1021,8 @@ class AppStore extends ChangeNotifier {
   Future<void> muteWaterToday(bool muted) async {
     muteWaterTodayDate = muted ? _today() : '';
     await _write('muteWaterTodayDate', muteWaterTodayDate);
+    waterChanges.notifyListeners();
+    preferenceChanges.notifyListeners();
     notifyListeners();
     await onScheduleDirty?.call();
   }
@@ -938,6 +1031,8 @@ class AppStore extends ChangeNotifier {
     mutedWaterSlots.clear();
     muteWaterTodayDate = '';
     await _writeAll({'mutedWaterSlots': '[]', 'muteWaterTodayDate': ''});
+    waterChanges.notifyListeners();
+    preferenceChanges.notifyListeners();
     notifyListeners();
     await onScheduleDirty?.call();
   }
@@ -988,6 +1083,8 @@ class AppStore extends ChangeNotifier {
       'hasHeightEntry': '$hasHeightEntry',
       'hasWeightEntry': '$hasWeightEntry',
     });
+    healthChanges.notifyListeners();
+    waterChanges.notifyListeners();
     notifyListeners();
   }
 
@@ -1023,6 +1120,8 @@ class AppStore extends ChangeNotifier {
       doseLogs: medicineDoseLogs,
     );
     await _write('medicineTakenDay', today);
+    medicineChanges.notifyListeners();
+    doseChanges.notifyListeners();
     notifyListeners();
     await onScheduleDirty?.call();
   }
@@ -1073,6 +1172,7 @@ class AppStore extends ChangeNotifier {
       ..['healthEngagementReminders'] = false
       ..['bmiWeeklyCheckIn'] = false;
     _activeWaterDay = _today();
+    notifyAllDomains();
     notifyListeners();
     await onScheduleDirty?.call();
   }
@@ -1081,12 +1181,16 @@ class AppStore extends ChangeNotifier {
     if (!preferences.containsKey(key)) return;
     preferences[key] = value;
     await _write(key, value.toString());
+    preferenceChanges.notifyListeners();
     notifyListeners();
     await onScheduleDirty?.call();
   }
 
   /// Triggers listeners after an off-route modal finishes closing safely.
-  void notifyUpdated() => notifyListeners();
+  void notifyUpdated() {
+    notifyAllDomains();
+    notifyListeners();
+  }
 
   Future<void> _persistWater({bool notify = true}) async {
     _rolloverWaterDay();
@@ -1118,15 +1222,23 @@ class AppStore extends ChangeNotifier {
     await _waterRepository.saveDailyState(
       waterMl: waterMl,
       entries: waterEntries,
-      activityLogs: waterActivityLogs,
       day: today,
       history: waterHistory,
     );
-    if (notify) notifyListeners();
+    if (notify) {
+      waterChanges.notifyListeners();
+      notifyListeners();
+    }
   }
 }
 
-/// Riverpod bridge to the application's existing SQLite-backed singleton.
-final appStoreProvider = ChangeNotifierProvider<AppStore>(
-  (ref) => AppStore.instance,
-);
+
+List<Map<String, dynamic>> _decodeListOnWorker(String raw) {
+  try {
+    return (jsonDecode(raw) as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  } catch (_) {
+    return [];
+  }
+}

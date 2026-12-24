@@ -170,7 +170,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: _store,
+        listenable: _store.medicineScreenChanges,
         builder: (context, _) {
           final medicines = _readMedicines();
 
@@ -194,82 +194,105 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
               : (takenDoses / totalDoses).clamp(0.0, 1.0).toDouble();
 
           return AppPadding.screen(
-            child: ListView(
-              children: [
-                AppPageHeader(
-                  title: 'My Medicines',
-                  subtitle: 'Manage your daily medication routine.',
-                  actionIcon: Icons.add_rounded,
-                  onAction: _addMedicine,
-                ),
-                const AppGap.xxl(),
-                if (_store.preferences['medicineReminders'] ?? true)
-                  ValueListenableBuilder<AndroidReliabilityStatus>(
-                    valueListenable:
-                        AndroidReliabilityService.instance.statusNotifier,
-                    builder: (_, status, __) {
-                      if (!status.hasIssuesFor(PermissionScope.medicine)) {
-                        return const SizedBox.shrink();
-                      }
-                      return const Padding(
-                        padding: EdgeInsets.only(bottom: 18),
-                        child: PermissionDangerZone(
-                          scope: PermissionScope.medicine,
-                          compact: true,
+            child: ListView.builder(
+              cacheExtent: 500,
+              itemCount: medicines.isEmpty ? 7 : medicines.length + 7,
+              itemBuilder: (context, index) {
+                switch (index) {
+                  case 0:
+                    return AppPageHeader(
+                      title: 'My Medicines',
+                      subtitle: 'Manage your daily medication routine.',
+                      actionIcon: Icons.add_rounded,
+                      onAction: _addMedicine,
+                    );
+                  case 1:
+                    return const AppGap.xxl();
+                  case 2:
+                    if (!(_store.preferences['medicineReminders'] ?? true)) {
+                      return const SizedBox.shrink();
+                    }
+                    return ValueListenableBuilder<AndroidReliabilityStatus>(
+                      valueListenable: AndroidReliabilityService.instance.statusNotifier,
+                      builder: (_, status, __) {
+                        if (!status.hasIssuesFor(PermissionScope.medicine)) {
+                          return const SizedBox.shrink();
+                        }
+                        return const Padding(
+                          padding: EdgeInsets.only(bottom: 18),
+                          child: PermissionDangerZone(
+                            scope: PermissionScope.medicine,
+                            compact: true,
+                          ),
+                        );
+                      },
+                    );
+                  case 3:
+                    return _ProgressHeroCard(
+                      progress: progress,
+                      takenDoses: takenDoses,
+                      totalDoses: totalDoses,
+                      medicineCount: medicines.length,
+                    );
+                  case 4:
+                    return const AppGap.xxl();
+                  case 5:
+                    if (medicines.isEmpty) return const SizedBox.shrink();
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const AppSectionHeader('All medicines'),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppColors.lilac,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: AppText.label.primary.bold('${medicines.length} total'),
+                            ),
+                          ],
+                        ),
+                        const AppGap.md(),
+                      ],
+                    );
+                  case 6:
+                    if (medicines.isEmpty) return _buildEmptyState();
+                    return RepaintBoundary(
+                      child: MedicineCard(
+                      medicine: medicines[0],
+                      onEdit: () => _editMedicine(medicines[0]),
+                      onDelete: () => _deleteMedicine(medicines[0]),
+                      onToggleSlot: (slot, isTaken) => _handleSlotTap(medicines[0], slot, isTaken),
+                      ),
+                    );
+                  default:
+                    if (index < 6 + medicines.length) {
+                      final medicine = medicines[index - 6];
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: RepaintBoundary(
+                          child: MedicineCard(
+                          medicine: medicine,
+                          onEdit: () => _editMedicine(medicine),
+                          onDelete: () => _deleteMedicine(medicine),
+                          onToggleSlot: (slot, isTaken) => _handleSlotTap(medicine, slot, isTaken),
+                          ),
                         ),
                       );
-                    },
-                  ),
-                _ProgressHeroCard(
-                  progress: progress,
-                  takenDoses: takenDoses,
-                  totalDoses: totalDoses,
-                  medicineCount: medicines.length,
-                ),
-                const AppGap.xxl(),
-                if (medicines.isNotEmpty) ...[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const AppSectionHeader('All medicines'),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.lilac,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: AppText.label.primary.bold(
-                          '${medicines.length} total',
-                        ),
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 12, bottom: 20),
+                      child: AppButton.outline(
+                        'Add another medicine',
+                        icon: Icons.add_rounded,
+                        onPressed: _addMedicine,
                       ),
-                    ],
-                  ),
-                  const AppGap.md(),
-                ],
-                if (medicines.isEmpty)
-                  _buildEmptyState()
-                else ...[
-                  for (final medicine in medicines) ...[
-                    MedicineCard(
-                      medicine: medicine,
-                      onEdit: () => _editMedicine(medicine),
-                      onDelete: () => _deleteMedicine(medicine),
-                      onToggleSlot: (slot, isTaken) =>
-                          _handleSlotTap(medicine, slot, isTaken),
-                    ),
-                    const AppGap.md(),
-                  ],
-                  AppButton.outline(
-                    'Add another medicine',
-                    icon: Icons.add_rounded,
-                    onPressed: _addMedicine,
-                  ),
-                  const AppGap.lg(),
-                ],
-              ],
+                    );
+                }
+              },
             ),
           );
         },

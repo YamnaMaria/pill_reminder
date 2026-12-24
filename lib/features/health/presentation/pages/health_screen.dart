@@ -36,6 +36,7 @@ class _HealthScreenState extends State<HealthScreen> {
 
   _HeightUnit _heightUnit = _HeightUnit.cm;
   _WeightUnit _weightUnit = _WeightUnit.kg;
+  final ValueNotifier<int> _inputRevision = ValueNotifier<int>(0);
 
   List<TextEditingController> get _controllers => [
         _heightCm,
@@ -75,17 +76,18 @@ class _HealthScreenState extends State<HealthScreen> {
       controller.removeListener(_refresh);
       controller.dispose();
     }
+    _inputRevision.dispose();
     super.dispose();
   }
 
   void _refresh() {
-    setState(() {});
+    _inputRevision.value++;
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _store,
+      listenable: _store.healthScreenChanges,
       builder: (context, _) {
         final hasProfile = _store.hasHeightEntry && _store.hasWeightEntry;
 
@@ -114,7 +116,10 @@ class _HealthScreenState extends State<HealthScreen> {
                 subtitle: 'Update your height and current weight.',
               ),
               const AppGap.vertical(10),
-              _measurementCard(),
+              ValueListenableBuilder<int>(
+                valueListenable: _inputRevision,
+                builder: (context, _, __) => _measurementCard(),
+              ),
               const AppGap.vertical(18),
               _healthyRangeCard(bmi),
               const AppGap.xxl(),

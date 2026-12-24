@@ -5,13 +5,15 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 
 class WaterProgressPainter extends CustomPainter {
-  const WaterProgressPainter({
+  WaterProgressPainter({
     required this.progress,
     this.strokeWidth = 7,
   });
 
   final double progress;
   final double strokeWidth;
+  Size? _shaderSize;
+  Shader? _progressShader;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -39,8 +41,9 @@ class WaterProgressPainter extends CustomPainter {
 
     if (normalizedProgress <= 0) return;
 
-    final progressPaint = Paint()
-      ..shader = LinearGradient(
+    if (_shaderSize != size || _progressShader == null) {
+      _shaderSize = size;
+      _progressShader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
@@ -48,7 +51,11 @@ class WaterProgressPainter extends CustomPainter {
           AppColors.water,
           AppColors.primary,
         ],
-      ).createShader(rect)
+      ).createShader(rect);
+    }
+
+    final progressPaint = Paint()
+      ..shader = _progressShader
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round;

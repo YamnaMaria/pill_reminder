@@ -206,7 +206,8 @@ class HomeRitualRow extends StatelessWidget {
                 ? AppColors.lilac
                 : AppColors.canvas;
 
-    return Container(
+    return RepaintBoundary(
+      child: Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -216,15 +217,6 @@ class HomeRitualRow extends StatelessWidget {
               ? AppColors.primary.withValues(alpha: 0.28)
               : AppColors.line,
         ),
-        boxShadow: isNextUpcoming
-            ? [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.055),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ]
-            : null,
       ),
       child: Row(
         children: [
@@ -327,6 +319,7 @@ class HomeRitualRow extends StatelessWidget {
             onTap: onTap,
           ),
         ],
+      ),
       ),
     );
   }

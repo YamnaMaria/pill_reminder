@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pill_reminder/core/state/app_store.dart';
 import 'package:pill_reminder/core/theme/index.dart';
+import 'package:pill_reminder/core/theme/app_spacing.dart';
 import 'package:pill_reminder/core/utils/date_keys.dart';
 import 'package:pill_reminder/core/widgets/index.dart';
 import 'package:pill_reminder/features/medicine/domain/models/dose_status.dart';
@@ -86,7 +87,7 @@ class HomeScreen extends StatelessWidget {
     final tracker = WaterTracker.instance;
 
     return ListenableBuilder(
-      listenable: store,
+      listenable: store.homeChanges,
       builder: (context, _) {
         final now = DateTime.now();
         final medicines = store.medicines.map(MedicineEntry.fromMap).toList();
@@ -127,156 +128,157 @@ class HomeScreen extends StatelessWidget {
               item.status == DoseStatus.upcoming,
         );
 
-        return AppPadding.screen(
-          child: ListView(
-            children: [
-              AppPageHeader(
-                eyebrow: formatLongUpperDate(),
-                title: 'A softer way\nto feel your best.',
-                actionIcon: Icons.settings_rounded,
-                onAction: onOpenMenu,
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.page, AppSpacing.pageTop, AppSpacing.page, 0,
               ),
-              const AppGap.vertical(23),
-              const HomePermissionBanner(),
-              HomeHeroCard(tracker: tracker),
-              const AppGap.vertical(25),
-              const AppSectionHeader('Today, gently'),
-              Row(
-                children: [
-                  Expanded(
-                    child: HomeMetricCard(
-                      icon: Icons.medication_liquid_rounded,
-                      value: '$takenCount/$doseCount',
-                      label: 'Doses completed',
-                      tint: AppColors.lilac,
-                      iconColor: AppColors.mauve,
-                    ),
-                  ),
-                  const AppGap.horizontal(12),
-                  Expanded(
-                    child: HomeMetricCard(
-                      icon: Icons.local_fire_department_rounded,
-                      value: '$streak ${streak == 1 ? 'day' : 'days'}',
-                      label: 'Goal streak',
-                      tint: AppColors.blush,
-                      iconColor: AppColors.rose,
-                    ),
-                  ),
-                ],
-              ),
-              const AppGap.vertical(25),
-              AppSectionHeader(
-                'Today’s pills & schedule',
-                action: 'View all',
-                onTap: onViewAllMedicines,
-              ),
-              AppCard.luxe(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: AppColors.lilac,
-                            borderRadius: BorderRadius.circular(11),
-                          ),
-                          child: const Icon(Icons.calendar_today_rounded,
-                              size: 16, color: AppColors.primary),
-                        ),
-                        const AppGap.horizontal(9),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppText.label.ink
-                                  .heavy('DAILY TIMELINE', letterSpacing: 1),
-                              AppText.helper.muted(
-                                  '$takenCount of $doseCount doses completed'),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: doseCount > 0 && takenCount == doseCount
-                                ? AppColors.sageLight
-                                : AppColors.canvas,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: AppText.label.bold(
-                            doseCount > 0 && takenCount == doseCount
-                                ? 'Complete'
-                                : '${(doseCount - takenCount).clamp(0, doseCount)} left',
-                            color: doseCount > 0 && takenCount == doseCount
-                                ? AppColors.success
-                                : AppColors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const AppGap.vertical(12),
-                    if (scheduleItems.isEmpty)
-                      const AppEmptyState(
-                        title:
-                            'No medicines scheduled yet. Add a medicine to see your daily timeline.',
-                        padding: EdgeInsets.symmetric(vertical: 18),
-                      )
-                    else
-                      for (var i = 0; i < scheduleItems.length; i++) ...[
-                        if (i > 0) const AppGap.vertical(10),
-                        HomeRitualRow(
-                          time: scheduleItems[i]
-                              .time
-                              .format(context)
-                              .split(' ')
-                              .first,
-                          period:
-                              scheduleItems[i].time.period.name.toUpperCase(),
-                          title: scheduleItems[i].medicine.name,
-                          subtitle:
-                              '${scheduleItems[i].medicine.dosage} · ${scheduleItems[i].medicine.type}',
-                          typeSpec: scheduleItems[i].medicine.typeSpec,
-                          status: scheduleItems[i].status,
-                          isNextUpcoming: i == nextUpcomingIndex,
-                          onTap: () => _toggleDose(
-                            context,
-                            store: store,
-                            medicine: scheduleItems[i].medicine,
-                            slot: scheduleItems[i].slotIndex,
-                            currentlyTaken:
-                                scheduleItems[i].status == DoseStatus.taken,
-                          ),
-                        ),
-                      ],
-                  ],
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                AppPageHeader(
+                  eyebrow: formatLongUpperDate(),
+                  title: 'A softer way\nto feel your best.',
+                  actionIcon: Icons.settings_rounded,
+                  onAction: onOpenMenu,
                 ),
-              ),
-              const AppGap.vertical(22),
-              AppCard.luxe(
-                color: AppColors.sageLight,
-                child: Row(
+                const AppGap.vertical(23),
+                const HomePermissionBanner(),
+                HomeHeroCard(tracker: tracker),
+                const AppGap.vertical(25),
+                const AppSectionHeader('Today, gently'),
+                Row(
                   children: [
-                    const Icon(
-                      Icons.eco_rounded,
-                      color: AppColors.sageDark,
-                      size: 25,
+                    Expanded(
+                      child: HomeMetricCard(
+                        icon: Icons.medication_liquid_rounded,
+                        value: '$takenCount/$doseCount',
+                        label: 'Doses completed',
+                        tint: AppColors.lilac,
+                        iconColor: AppColors.mauve,
+                      ),
                     ),
                     const AppGap.horizontal(12),
                     Expanded(
-                      child: AppText.bodySmall.ink.semiBold(
-                        'Pause. Breathe. Sip. Your wellbeing is built in the quiet moments.',
+                      child: HomeMetricCard(
+                        icon: Icons.local_fire_department_rounded,
+                        value: '$streak ${streak == 1 ? 'day' : 'days'}',
+                        label: 'Goal streak',
+                        tint: AppColors.blush,
+                        iconColor: AppColors.rose,
                       ),
                     ),
                   ],
                 ),
+                const AppGap.vertical(25),
+                AppSectionHeader(
+                  'Today’s pills & schedule',
+                  action: 'View all',
+                  onTap: onViewAllMedicines,
+                ),
+                const AppGap.vertical(10),
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: AppColors.lilac,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(Icons.calendar_today_rounded,
+                          size: 16, color: AppColors.primary),
+                    ),
+                    const AppGap.horizontal(9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppText.label.ink.heavy('DAILY TIMELINE', letterSpacing: 1),
+                          AppText.helper.muted('$takenCount of $doseCount doses completed'),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: doseCount > 0 && takenCount == doseCount
+                            ? AppColors.sageLight : AppColors.canvas,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: AppText.label.bold(
+                        doseCount > 0 && takenCount == doseCount
+                            ? 'Complete'
+                            : '${(doseCount - takenCount).clamp(0, doseCount)} left',
+                        color: doseCount > 0 && takenCount == doseCount
+                            ? AppColors.success : AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+                const AppGap.vertical(12),
+              ]),
               ),
-            ],
-          ),
+            ),
+            if (scheduleItems.isEmpty)
+              const SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: AppSpacing.page),
+                sliver: SliverToBoxAdapter(
+                  child: AppEmptyState(
+                    title: 'No medicines scheduled yet. Add a medicine to see your daily timeline.',
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                  ),
+                ),
+              )
+            else
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    if (index.isOdd) return const AppGap.vertical(10);
+                    final i = index ~/ 2;
+                    final item = scheduleItems[i];
+                    return HomeRitualRow(
+                    time: item.time.format(context).split(' ').first,
+                    period: item.time.period.name.toUpperCase(),
+                    title: item.medicine.name,
+                    subtitle: '${item.medicine.dosage} · ${item.medicine.type}',
+                    typeSpec: item.medicine.typeSpec,
+                    status: item.status,
+                    isNextUpcoming: i == nextUpcomingIndex,
+                    onTap: () => _toggleDose(
+                      context,
+                      store: store,
+                      medicine: item.medicine,
+                      slot: item.slotIndex,
+                      currentlyTaken: item.status == DoseStatus.taken,
+                    ),
+                  );
+                  },
+                  childCount: scheduleItems.length * 2 - 1,
+                ),
+              ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.page, 22, AppSpacing.page, AppSpacing.pageBottom,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: AppCard.luxe(
+                  color: AppColors.sageLight,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.eco_rounded, color: AppColors.sageDark, size: 25),
+                      const AppGap.horizontal(12),
+                      Expanded(
+                        child: AppText.bodySmall.ink.semiBold(
+                          'Pause. Breathe. Sip. Your wellbeing is built in the quiet moments.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

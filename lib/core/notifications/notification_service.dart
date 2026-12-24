@@ -65,8 +65,12 @@ class NotificationService with WidgetsBindingObserver {
   bool _initialized = false;
   Future<void>? _initFuture;
   bool _tzInitialized = false;
+  bool _tzDataInitialized = false;
+  bool _resumeReconciliationQueued = false;
+  bool _resumeReconciliationRunning = false;
   String _timezoneName = 'UTC';
   String? _lastReconcileHash;
+  final Map<int, String> _scheduledSignatures = {};
   bool _reconciling = false;
   bool _reconcileAgain = false;
   bool _reconcileAgainForce = false;
@@ -78,17 +82,43 @@ class NotificationService with WidgetsBindingObserver {
   Future<void> ensureTimeZoneInitialized() async {
     if (_tzInitialized) return;
 
-    tz_data.initializeTimeZones();
+    if (!_tzDataInitialized) {
+      tz_data.initializeTimeZones();
+      _tzDataInitialized = true;
+    }
 
     try {
-      _timezoneName = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(_timezoneName));
+      final detected = await FlutterTimezone.getLocalTimezone();
+      if (detected != _timezoneName || !_tzInitialized) {
+        _timezoneName = detected;
+        tz.setLocalLocation(tz.getLocation(_timezoneName));
+      }
     } catch (_) {
       _timezoneName = 'UTC';
       tz.setLocalLocation(tz.UTC);
     }
 
     _tzInitialized = true;
+  }
+
+
+  Future<void> _refreshTimeZoneIfChanged() async {
+    try {
+      final detected = await FlutterTimezone.getLocalTimezone();
+      if (detected != _timezoneName) {
+        _timezoneName = detected;
+        if (!_tzDataInitialized) {
+          tz_data.initializeTimeZones();
+          _tzDataInitialized = true;
+        }
+        tz.setLocalLocation(tz.getLocation(_timezoneName));
+      }
+    } catch (_) {
+      if (_timezoneName != 'UTC') {
+        _timezoneName = 'UTC';
+        tz.setLocalLocation(tz.UTC);
+      }
+    }
   }
 
   Future<void> initialize({
@@ -126,7 +156,7 @@ class NotificationService with WidgetsBindingObserver {
       }
 
       HydrationScheduler.instance.configure(
-        () => reconcile(force: true),
+        () => reconcile(force: false),
       );
 
       AppStore.instance.onScheduleDirty =
@@ -141,7 +171,7 @@ class NotificationService with WidgetsBindingObserver {
       // Start scheduling immediately after initialization.
       // Do not await this here: the first frame remains responsive.
       if (!isBackgroundIsolate) {
-        unawaited(reconcile(force: true));
+        unawaited(reconcile(force: false));
       }
     } finally {
       if (!_initialized) {
@@ -492,30 +522,52 @@ class NotificationService with WidgetsBindingObserver {
   /// and background actions.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _initialized) {
-      unawaited(_reconcileAfterResume());
+    if (state == AppLifecycleState.resumed && _initialized &&
+        !_resumeReconciliationQueued && !_resumeReconciliationRunning) {
+      _resumeReconciliationQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _resumeReconciliationQueued = false;
+        unawaited(_reconcileAfterResume());
+      });
     }
   }
 
   Future<void> _reconcileAfterResume() async {
+    if (_resumeReconciliationRunning) return;
+    _resumeReconciliationRunning = true;
     try {
       final previouslyScheduledDate = AppStore.instance.lastScheduledDate;
-
       await AppStore.instance.reloadFromStorage();
-
-      _tzInitialized = false;
       await ensureTimeZoneInitialized();
+      await _refreshTimeZoneIfChanged();
 
       if (previouslyScheduledDate != dateKey(DateTime.now())) {
         _lastReconcileHash = null;
       }
 
-      await reconcile(force: true);
+      // Hash/native-dirty checks decide whether work is needed; do not force
+      // a full cancel/reschedule on every foreground return.
+      await reconcile(force: false);
     } catch (error) {
-      debugPrint(
-        'Hydration lifecycle reconciliation failed: $error',
-      );
+      debugPrint('Hydration lifecycle reconciliation failed: $error');
+    } finally {
+      _resumeReconciliationRunning = false;
     }
+  }
+
+  /// Clears every app-managed pending alarm, then rebuilds the current plan.
+  /// Call this when reminders are switched off/on or scheduling settings change.
+  Future<void> resetAndReconcile() async {
+    if (!_initialized) return;
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final request in pending) {
+      if (NotificationIds.isManagedId(request.id)) {
+        await _plugin.cancel(request.id);
+      }
+    }
+    _lastReconcileHash = null;
+    _scheduledSignatures.clear();
+    await reconcile(force: true);
   }
 
   Future<void> reconcile({bool force = false}) async {
@@ -623,11 +675,18 @@ class NotificationService with WidgetsBindingObserver {
         return;
       }
 
-      final desiredIds = <int>{
-        for (final spec in plan.specs) spec.id,
-      };
+      // Schedule plans can contain overlapping generated entries. Keep one
+      // notification per platform ID so one alarm cannot be queued repeatedly.
+      final uniqueSpecs = <ScheduledNotificationSpec>[];
+      final scheduledIds = <int>{};
+      for (final spec in plan.specs) {
+        if (scheduledIds.add(spec.id)) uniqueSpecs.add(spec);
+      }
+      final desiredIds = scheduledIds;
 
       final pending = await _plugin.pendingNotificationRequests();
+      final pendingIds = pending.map((request) => request.id).toSet();
+      if (nativeDirty) _scheduledSignatures.clear();
 
       for (final request in pending) {
         // Never cancel active snoozes unless explicitly replaced.
@@ -652,11 +711,22 @@ class NotificationService with WidgetsBindingObserver {
         }
       }
 
-      for (final spec in plan.specs) {
+      for (final spec in uniqueSpecs) {
+        final signature = _scheduleSignature(
+          spec,
+          canScheduleExact: status.canScheduleExactAlarms,
+          soundEnabled: store.preferences['sound'] ?? true,
+          vibrationEnabled: store.preferences['vibration'] ?? false,
+        );
+        if (pendingIds.contains(spec.id) &&
+            _scheduledSignatures[spec.id] == signature) {
+          continue; // Keep this alarm intact; only changed IDs are re-queued.
+        }
         await _scheduleSpec(
           spec,
           canScheduleExact: status.canScheduleExactAlarms,
         );
+        _scheduledSignatures[spec.id] = signature;
       }
 
       _lastReconcileHash = plan.reconcileHash;
@@ -678,6 +748,34 @@ class NotificationService with WidgetsBindingObserver {
         unawaited(reconcile(force: rerunForce));
       }
     }
+  }
+
+  String _scheduleSignature(
+    ScheduledNotificationSpec spec, {
+    required bool canScheduleExact,
+    required bool soundEnabled,
+    required bool vibrationEnabled,
+  }) {
+    final effectiveMode = switch (spec.deliveryMode) {
+      ScheduleDeliveryMode.alarmClock when canScheduleExact => 'alarmClock',
+      ScheduleDeliveryMode.exactAllowWhileIdle when canScheduleExact =>
+        'exactAllowWhileIdle',
+      _ => 'inexactAllowWhileIdle',
+    };
+    final actions = spec.actions
+        .map((action) => '${action.id}:${action.label}:${action.showsUserInterface}')
+        .join('|');
+    return [
+      spec.scheduledAt.toIso8601String(),
+      spec.channelId,
+      spec.title,
+      spec.body,
+      spec.payload.encode(),
+      effectiveMode,
+      actions,
+      soundEnabled,
+      vibrationEnabled,
+    ].join('\u001f');
   }
 
   Future<void> _scheduleSpec(
@@ -748,6 +846,9 @@ class NotificationService with WidgetsBindingObserver {
     };
 
     try {
+      // Clear an existing PendingIntent before replacing its alarm/time/mode.
+      // This also flushes stale alarms left by earlier app versions.
+      await _plugin.cancel(spec.id);
       await _plugin.zonedSchedule(
         spec.id,
         spec.title,

@@ -14,7 +14,7 @@ class InsightsScreen extends StatelessWidget {
     final store = AppStore.instance;
 
     return ListenableBuilder(
-      listenable: store,
+      listenable: store.insightsChanges,
       builder: (context, _) {
         final scheduledDoses = InsightsCalculator.scheduledDosesToday(store);
         final consistency = InsightsCalculator.doseConsistency(store);
@@ -86,27 +86,29 @@ class InsightsScreen extends StatelessWidget {
                             'No activity yet. Your medicine and water logs will appear here.',
                         padding: EdgeInsets.symmetric(vertical: 16),
                       )
-                    : Column(
-                        children: [
-                          for (var i = 0; i < activities.length; i++) ...[
-                            if (i > 0) const AppDivider(height: 20),
-                            AppTile(
-                              padding: EdgeInsets.zero,
-                              title: activities[i].title,
-                              titleSize: 11,
-                              subtitle: activities[i].detail,
-                              subtitleSize: 9,
-                              leading: AppIcon.box(
-                                activities[i].icon,
-                                boxSize: 39,
-                                size: 18,
-                                color: activities[i].iconColor,
-                                background: activities[i].color,
-                                radius: 13,
-                              ),
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: activities.length,
+                        separatorBuilder: (_, __) => const AppDivider(height: 20),
+                        itemBuilder: (context, index) {
+                          final activity = activities[index];
+                          return AppTile(
+                            padding: EdgeInsets.zero,
+                            title: activity.title,
+                            titleSize: 11,
+                            subtitle: activity.detail,
+                            subtitleSize: 9,
+                            leading: AppIcon.box(
+                              activity.icon,
+                              boxSize: 39,
+                              size: 18,
+                              color: activity.iconColor,
+                              background: activity.color,
+                              radius: 13,
                             ),
-                          ],
-                        ],
+                          );
+                        },
                       ),
               ),
             ],
